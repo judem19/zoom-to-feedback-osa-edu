@@ -43,7 +43,7 @@
         </div>
         <div class="segmented">
           <button class="seg-btn active" id="mode-btn-inspector" onclick="switchAnalyzerMode('inspector')">23 защиты НИР</button>
-          <button class="seg-btn" id="mode-btn-live" onclick="switchAnalyzerMode('live')">Свой текст / JSON</button>
+          <button class="seg-btn" id="mode-btn-live" onclick="switchAnalyzerMode('live')">Загрузить JSON</button>
         </div>
       </div>
 
@@ -59,70 +59,30 @@
         <div class="card" id="inspector-detail"></div>
       </div>
 
-      <!-- Mode B: Custom Speech + Slide / JSON -->
+      <!-- Mode B: Upload / Paste Custom Defense JSON -->
       <div id="analyzer-live" style="display:none;">
         <div class="grid-2" style="align-items:start;">
           <div class="card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-              <h3 style="margin:0;font-size:15px;">Входные данные</h3>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button class="btn btn-sm" onclick="loadLivePreset('free')">Свободная речь</button>
-                <button class="btn btn-sm" onclick="loadLivePreset('reading')">Чтение со слайда</button>
-                <button class="btn btn-sm" onclick="loadLivePreset('mixed')">Филлеры + шум</button>
-              </div>
+              <h3 style="margin:0;font-size:15px;">Загрузка JSON-файла защиты</h3>
+              <button class="btn btn-sm" onclick="downloadDefenseDossier('summer_nir_13')">Скачать пример JSON</button>
             </div>
 
             <div class="field">
-              <label for="live-slide">
-                <span>Текст слайда (OCR / PDF)</span>
-                <span id="live-slide-words" style="font-family:var(--font-mono);color:var(--ink-muted);">0 слов</span>
+              <label for="live-json-upload"><span>Выберите файл .json (выгрузка из Colab / пайплайна)</span></label>
+              <input type="file" id="live-json-upload" accept=".json" onchange="handleJsonUpload(event)" style="font-size:13px;padding:8px;border:1px dashed var(--border-strong);border-radius:var(--radius);width:100%;background:var(--surface);" />
+            </div>
+
+            <div class="field" style="margin-bottom:10px;">
+              <label for="live-json-text">
+                <span>Или вставьте / отредактируйте JSON</span>
+                <span id="live-json-status" style="font-family:var(--font-mono);color:var(--ink-muted);">Готов к расчёту</span>
               </label>
-              <textarea id="live-slide" placeholder="Вставьте текст слайда..."></textarea>
+              <textarea id="live-json-text" style="min-height:220px;font-family:var(--font-mono);font-size:12px;" placeholder='{"defense_id": "my_defense", "audio_metrics": {...}, "slide_metrics": {...}}'></textarea>
             </div>
 
-            <div class="field">
-              <label for="live-speech">
-                <span>Расшифровка речи студента</span>
-                <span id="live-speech-words" style="font-family:var(--font-mono);color:var(--ink-muted);">0 слов</span>
-              </label>
-              <textarea id="live-speech" placeholder="Вставьте текст речи..."></textarea>
-            </div>
-
-            <div class="field">
-              <label><span>Или загрузите JSON защиты</span></label>
-              <input type="file" id="live-json-upload" accept=".json" onchange="handleJsonUpload(event)" style="font-size:12px;" />
-            </div>
-
-            <div class="sliders-grid" style="margin-top:14px;">
-              <div class="field">
-                <label><span>Темп речи (WPM)</span><span id="val-wpm" class="num">104</span></label>
-                <input type="range" id="sl-wpm" min="65" max="155" step="1" value="104" oninput="syncSliders()" />
-              </div>
-              <div class="field">
-                <label><span>Интонация (полутоны)</span><span id="val-pitch" class="num">2.05</span></label>
-                <input type="range" id="sl-pitch" min="0.9" max="3.0" step="0.05" value="2.05" oninput="syncSliders()" />
-              </div>
-              <div class="field">
-                <label><span>Паузы ≥ 1.5 с (/мин)</span><span id="val-pauses" class="num">0.60</span></label>
-                <input type="range" id="sl-pauses" min="0" max="3.0" step="0.05" value="0.60" oninput="syncSliders()" />
-              </div>
-              <div class="field">
-                <label><span>Качество звука SNR (дБ)</span><span id="val-snr" class="num">42</span></label>
-                <input type="range" id="sl-snr" min="3" max="75" step="1" value="42" oninput="syncSliders()" />
-              </div>
-              <div class="field">
-                <label><span>Секунд на слайд</span><span id="val-sps" class="num">34</span></label>
-                <input type="range" id="sl-sps" min="6" max="95" step="1" value="34" oninput="syncSliders()" />
-              </div>
-              <div class="field">
-                <label><span>Задержка ответа Q&amp;A (с)</span><span id="val-lat" class="num">1.8</span></label>
-                <input type="range" id="sl-lat" min="0.4" max="8.0" step="0.1" value="1.8" oninput="syncSliders()" />
-              </div>
-            </div>
-
-            <div style="display:flex;gap:8px;margin-top:8px;">
-              <button class="btn btn-primary" style="flex:1;" onclick="runLiveAnalysis()">Рассчитать метрики</button>
-              <button class="btn" onclick="downloadLiveJson()">Скачать JSON</button>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-primary" style="flex:1;" onclick="analyzeCustomJsonText()">Проанализировать JSON и построить отчёт</button>
             </div>
           </div>
 

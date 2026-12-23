@@ -209,29 +209,24 @@ const RESEARCH_PLOTS = {
   ],
   rouge: [
     {
-      src: "plots/06_rouge_and_slides_overview.png",
-      title: "Общая картина по 23 защитам: ROUGE-L/2, возвраты и Elaboration Ratio",
-      desc: "Медиана ROUGE-L F1 = 0.113. Три защиты (#13, #02, #09) резко выбиваются (0.22–0.28 в среднем, до 0.89 на отдельных слайдах).",
+      src: "plots/12_rouge_bars_simple.png",
+      title: "Чтение со слайдов по 23 защитам (средний ROUGE-L F1)",
+      desc: "Медиана ROUGE-L F1 = 0.113. Три защиты (#13, #02, #09) резко выбиваются выше порога 0.200 (0.22–0.28 в среднем, до 0.89 на отдельных слайдах).",
     },
     {
       src: "plots/09_four_delivery_profiles.png",
       title: "4 профиля подачи: монотонность голоса vs чтение со слайдов",
-      desc: "Объединение pitch_std < 1.80 st и ROUGE-L делит 23 защиты на 4 группы: 9 свободная речь, 8 с конспекта, 4 со слайда живым голосом (#02, #13, #16, #18), 2 оба сигнала (#09, #07).",
+      desc: "Объединение интонации < 1.80 пт и ROUGE-L делит 23 защиты на 4 группы: 9 свободная речь, 8 с конспекта, 4 со слайда живым голосом (#02, #13, #16, #18), 2 оба сигнала (#09, #07).",
     },
     {
       src: "plots/08_cross_modal_heatmap.png",
       title: "Кросс-модальная тепловая карта корреляций (Спирмен, N = 23)",
-      desc: "Ключевые связи: все ROUGE-метрики отрицательно связаны с филлерами (r = -0.42..-0.50, p < 0.05), а плотные слайды положительно связаны с Q&A уверенностью (r = +0.39).",
+      desc: "Ключевые связи: все ROUGE-метрики отрицательно связаны с филлерами (r = −0.42..−0.50, p < 0.05), а плотные слайды положительно связаны с Q&A уверенностью (r = +0.39).",
     },
     {
       src: "plots/11_qa_hot_slides.png",
       title: "«Горячие слайды» Q&A и возвраты к плотным слайдам",
-      desc: "Комиссия чаще всего возвращает к слайдам «Результаты» (~56 визитов) и «Метод» (~39). К плотным слайдам возвращаются чаще (36.5% vs 29.0%) — штрафовать за них нельзя.",
-    },
-    {
-      src: "plots/07_rouge_exact_vs_stem.png",
-      title: "ROUGE-2 vs ROUGE-L (точный vs со стеммингом RU+EN)",
-      desc: "Лёгкий RU/EN стемминг поднимает чувствительность к падежам (p90 ROUGE-L: 0.212 → 0.223), сохраняя ранжирование лидеров (#13, #02, #09, #07).",
+      desc: "Комиссия чаще всего возвращает к слайдам «Результаты» (56 визитов) и «Метод» (39). К плотным слайдам возвращаются чаще (36.5% vs 29.0%) — штрафовать за них нельзя.",
     },
   ],
 };
@@ -301,7 +296,7 @@ async function initApp() {
   renderCohortCharts();
   renderCohortTable();
   renderCriteriaTab();
-  loadLivePreset("reading");
+  initJsonUploader();
 
   const hashView = (window.location.hash || "").replace("#", "");
   if (hashView && document.getElementById(`view-${hashView}`)) {
@@ -590,30 +585,36 @@ function downloadDefenseDossier(defenseId) {
 }
 
 // ==========================================================================
-// View 2B: Live Playground (Connected to /api/analyze-live)
+// View 2B: Custom JSON Upload & Report
 // ==========================================================================
-function loadLivePreset(name) {
-  const p = LIVE_PRESETS[name];
-  if (!p) return;
-  document.getElementById("live-slide").value = p.slide;
-  document.getElementById("live-speech").value = p.speech;
-  document.getElementById("sl-wpm").value = p.wpm;
-  document.getElementById("sl-pitch").value = p.pitch;
-  document.getElementById("sl-pauses").value = p.pauses;
-  document.getElementById("sl-snr").value = p.snr;
-  document.getElementById("sl-sps").value = p.sps;
-  document.getElementById("sl-lat").value = p.lat;
-  syncSliders();
-  runLiveAnalysis();
-}
-
-function syncSliders() {
-  document.getElementById("val-wpm").textContent = document.getElementById("sl-wpm").value;
-  document.getElementById("val-pitch").textContent = Number(document.getElementById("sl-pitch").value).toFixed(2);
-  document.getElementById("val-pauses").textContent = Number(document.getElementById("sl-pauses").value).toFixed(2);
-  document.getElementById("val-snr").textContent = document.getElementById("sl-snr").value;
-  document.getElementById("val-sps").textContent = document.getElementById("sl-sps").value;
-  document.getElementById("val-lat").textContent = Number(document.getElementById("sl-lat").value).toFixed(1);
+function initJsonUploader() {
+  const ta = document.getElementById("live-json-text");
+  if (!ta) return;
+  const sample = {
+    defense_id: "custom_defense_01",
+    student_name: "Пример из пайплайна",
+    audio_metrics: {
+      speech_wpm: 102.4,
+      fillers_pct: 1.25,
+      pauses_per_min: 0.65,
+      pitch_std_st: 1.92,
+      snr_db: 46.5,
+    },
+    slide_metrics: {
+      unique_slides: 14,
+      revisits: 4,
+      sec_per_slide: 36.0,
+      black_sec: 0,
+      avg_rougeL_f1: 0.235,
+      max_rougeL_f1: 0.61,
+    },
+    qa_metrics: {
+      qa_student_wpm: 108.0,
+      qa_answer_latency_sec: 1.4,
+    },
+  };
+  ta.value = JSON.stringify(sample, null, 2);
+  analyzeCustomJsonText(false);
 }
 
 function handleJsonUpload(ev) {
@@ -621,68 +622,129 @@ function handleJsonUpload(ev) {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
-    try {
-      const obj = JSON.parse(reader.result);
-      if (Array.isArray(obj) && obj.length > 0 && obj[0].text) {
-        // *_unified.json format
-        const pres = obj.filter((x) => x.section === "presentation");
-        const sample = pres.length ? pres : obj;
-        const firstSlide = sample.find((x) => x.slide_description)?.slide_description || "";
-        const speech = sample.slice(0, 12).map((x) => x.text).join(" ");
-        document.getElementById("live-slide").value = firstSlide;
-        document.getElementById("live-speech").value = speech;
-      } else if (obj.slide_text || obj.speech_text) {
-        document.getElementById("live-slide").value = obj.slide_text || "";
-        document.getElementById("live-speech").value = obj.speech_text || "";
-      }
-      runLiveAnalysis();
-    } catch (e) {
-      alert("Не удалось прочитать JSON: " + e.message);
-    }
+    const ta = document.getElementById("live-json-text");
+    if (ta) ta.value = String(reader.result || "");
+    analyzeCustomJsonText(true, file.name);
   };
   reader.readAsText(file);
 }
 
-async function runLiveAnalysis() {
-  const slideText = document.getElementById("live-slide").value;
-  const speechText = document.getElementById("live-speech").value;
-  document.getElementById("live-slide-words").textContent = `${countWordsSimple(slideText)} слов`;
-  document.getElementById("live-speech-words").textContent = `${countWordsSimple(speechText)} слов`;
-
-  const payload = {
-    slide_text: slideText,
-    speech_text: speechText,
-    speech_wpm: Number(document.getElementById("sl-wpm").value),
-    pitch_std_st: Number(document.getElementById("sl-pitch").value),
-    pauses_per_min: Number(document.getElementById("sl-pauses").value),
-    pause_ratio_pct: Number((Number(document.getElementById("sl-pauses").value) * 3.1).toFixed(1)),
-    snr_db: Number(document.getElementById("sl-snr").value),
-    sec_per_slide: Number(document.getElementById("sl-sps").value),
-    avg_answer_latency_sec: Number(document.getElementById("sl-lat").value),
-    use_computed_fillers: true,
-  };
-
-  let res;
-  if (!STATE.apiOnline) {
-    res = clientFallbackAnalyze(payload);
-  } else {
-    try {
-      const resp = await fetch("api/analyze-live", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!resp.ok) throw new Error("Server error");
-      res = await resp.json();
-    } catch (err) {
-      res = clientFallbackAnalyze(payload);
-    }
+function parseCustomJsonToDefense(rawText, sourceName = "Загруженный JSON") {
+  const obj = JSON.parse(rawText);
+  if (Array.isArray(obj) && obj.length > 0 && obj[0].text) {
+    const pres = obj.filter((x) => x.section === "presentation");
+    const sample = pres.length ? pres : obj;
+    const slideText = sample.map((x) => x.slide_description || "").join(" ").trim();
+    const speechText = sample.map((x) => x.text || "").join(" ").trim();
+    const fb = clientFallbackAnalyze({ slide_text: slideText, speech_text: speechText, speech_wpm: 104, pitch_std_st: 2.0, pauses_per_min: 0.6, snr_db: 45 });
+    return {
+      defense_id: sourceName.replace(/\.json$/i, ""),
+      student_name: sourceName,
+      speech_wpm: 104,
+      pitch_std_st: 2.0,
+      pauses_per_min: 0.6,
+      fillers_pct: fb.fillers.fillers_percent,
+      snr_db: 45,
+      black_sec: 0,
+      sec_per_slide: 35,
+      avg_rougeL_f1: fb.rouge.rougeL_f1,
+      max_rougeL_f1: fb.rouge.rougeL_f1,
+      qa_student_wpm: 104,
+      qa_answer_latency_sec: 1.5,
+      evaluated_signals: fb.criteria_signals,
+    };
   }
+  const am = obj.audio_metrics || obj;
+  const sm = obj.slide_metrics || obj;
+  const qm = obj.qa_metrics || obj;
+  return {
+    defense_id: obj.defense_id || sourceName.replace(/\.json$/i, ""),
+    student_name: obj.student_name || sourceName,
+    speech_wpm: am.speech_wpm ?? 102,
+    pitch_std_st: am.pitch_std_st ?? 2.0,
+    pauses_per_min: am.pauses_per_min ?? 0.6,
+    fillers_pct: am.fillers_pct ?? 0,
+    snr_db: am.snr_db ?? 45,
+    black_sec: sm.black_sec ?? 0,
+    unique_slides: sm.unique_slides ?? 0,
+    revisits: sm.revisits ?? 0,
+    sec_per_slide: sm.sec_per_slide ?? 35,
+    avg_rougeL_f1: sm.avg_rougeL_f1 ?? 0,
+    max_rougeL_f1: sm.max_rougeL_f1 ?? sm.avg_rougeL_f1 ?? 0,
+    qa_student_wpm: qm.qa_student_wpm ?? am.speech_wpm ?? 102,
+    qa_answer_latency_sec: qm.qa_answer_latency_sec ?? obj.avg_answer_latency_sec ?? 1.5,
+    evaluated_signals: obj.criteria_signals || obj.evaluated_signals || null,
+  };
+}
 
-  STATE.lastLiveJson = res.llm_input;
-  renderLiveResult(res, speechText);
-  if (document.getElementById("analyzer-live")?.style.display !== "none") {
-    generateLLMReport();
+function analyzeCustomJsonText(scrollToReport = true, sourceName = "Пользовательский JSON") {
+  const ta = document.getElementById("live-json-text");
+  const statusEl = document.getElementById("live-json-status");
+  const card = document.getElementById("live-result-card");
+  if (!ta || !card) return;
+  try {
+    const d = parseCustomJsonToDefense(ta.value, sourceName);
+    const sig = d.evaluated_signals || computeFallbackSignals(d);
+    d.evaluated_signals = sig;
+    STATE.uploadedDefense = d;
+    STATE.uploadedLabel = `Загруженный JSON · ${d.defense_id}`;
+    if (statusEl) {
+      statusEl.textContent = "JSON распознан";
+      statusEl.style.color = "var(--ink)";
+    }
+
+    const rl = d.avg_rougeL_f1 || 0;
+    const pitch = d.pitch_std_st || 2.0;
+    const profileLabel = pitch < 1.8 && rl >= 0.2 ? "Оба сигнала (слайд + голос)" : rl >= 0.2 ? "Чтение со слайда (ROUGE-L)" : pitch < 1.8 ? "Чтение с конспекта (голос)" : "Свободная речь";
+    const profileCls = rl >= 0.2 ? "badge-danger" : pitch < 1.8 ? "badge-indigo" : "badge-ok";
+
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+        <div>
+          <div style="font-family:var(--font-mono);font-size:11.5px;color:var(--ink-muted);">${escapeHtml(d.defense_id)}</div>
+          <h3 style="margin:2px 0 0;font-size:16px;">Распознанные метрики из JSON</h3>
+        </div>
+        <span class="badge ${profileCls}">${profileLabel}</span>
+      </div>
+
+      <div class="metric-grid" style="margin-top:0;">
+        <div class="metric-box">
+          <div class="metric-box-label">ROUGE-L F1</div>
+          <div class="metric-box-val" style="color:${rl >= 0.2 ? "var(--aist-red)" : "var(--ink)"}">${fmt(rl, 3)}</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-box-label">Интонация</div>
+          <div class="metric-box-val">${fmt(pitch, 2)} <span style="font-size:12px;color:var(--ink-muted);">пт</span></div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-box-label">Темп / Q&amp;A</div>
+          <div class="metric-box-val">${fmt(d.speech_wpm, 0)} / ${fmt(d.qa_student_wpm, 0)} <span style="font-size:12px;color:var(--ink-muted);">WPM</span></div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-box-label">Качество звука (SNR)</div>
+          <div class="metric-box-val">${fmt(d.snr_db, 1)} <span style="font-size:12px;color:var(--ink-muted);">дБ</span></div>
+        </div>
+      </div>
+
+      ${renderTierStackHtml(sig)}
+
+      <div style="margin-top:12px;text-align:right;">
+        <button class="btn btn-accent btn-sm" onclick="document.getElementById('llm-report-panel').scrollIntoView({behavior:'smooth'})">Перейти к отчёту ↓</button>
+      </div>
+    `;
+
+    if (document.getElementById("analyzer-live")?.style.display !== "none") {
+      generateLLMReport();
+      if (scrollToReport) {
+        document.getElementById("llm-report-panel")?.scrollIntoView({ behavior: "smooth" });
+      }
+    }
+  } catch (e) {
+    if (statusEl) {
+      statusEl.textContent = "Ошибка JSON";
+      statusEl.style.color = "var(--aist-red-dark)";
+    }
+    card.innerHTML = `<div style="color:var(--aist-red-dark);font-size:13px;"><strong>Не удалось разобрать JSON:</strong> ${escapeHtml(e.message)}</div>`;
   }
 }
 
@@ -1227,21 +1289,10 @@ function formatSignalMessageRu(item) {
 
 function getCurrentDefenseForReport() {
   const liveVisible = document.getElementById("analyzer-live")?.style.display !== "none";
-  if (liveVisible) {
+  if (liveVisible && STATE.uploadedDefense) {
     return {
-      label: "Свой текст и слайд (живой расчёт)",
-      defense: {
-        defense_id: "live_playground",
-        student_name: "Пользовательский фрагмент",
-        slide_text: document.getElementById("live-slide")?.value || "",
-        speech_text: document.getElementById("live-speech")?.value || "",
-        speech_wpm: Number(document.getElementById("sl-wpm")?.value || 104),
-        pitch_std_st: Number(document.getElementById("sl-pitch")?.value || 2.05),
-        pauses_per_min: Number(document.getElementById("sl-pauses")?.value || 0.6),
-        snr_db: Number(document.getElementById("sl-snr")?.value || 42),
-        sec_per_slide: Number(document.getElementById("sl-sps")?.value || 34),
-        avg_answer_latency_sec: Number(document.getElementById("sl-lat")?.value || 1.8),
-      },
+      label: STATE.uploadedLabel || "Загруженный JSON",
+      defense: STATE.uploadedDefense,
     };
   }
   const defs = (STATE.dataset || window.OSA_EMBEDDED_DATA || {}).defenses || [];
