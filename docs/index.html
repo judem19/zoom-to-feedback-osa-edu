@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zoom-to-Feedback: автопроверка видеовыступлений НИР в OSA.Edu</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#" onclick="switchView('analyzer');return false;">
+        <img src="plots/aist_logo.png" alt="AIST" />
+        <span class="brand-title">Zoom-to-Feedback</span>
+        <span class="brand-sub">OSA.Edu · AIST Lab</span>
+      </a>
+
+      <nav class="nav-tabs" aria-label="Навигация">
+        <button class="nav-tab active" data-view="analyzer" onclick="switchView('analyzer')">Анализатор и отчёт</button>
+        <button class="nav-tab" data-view="pipeline" onclick="switchView('pipeline')">Пайплайн</button>
+        <button class="nav-tab" data-view="cohort" onclick="switchView('cohort')">Когорта (23)</button>
+        <button class="nav-tab" data-view="research" onclick="switchView('research')">Графики</button>
+        <button class="nav-tab" data-view="criteria" onclick="switchView('criteria')">Критерии ИТМО</button>
+        <button class="nav-tab" data-view="overview" onclick="switchView('overview')">О системе</button>
+      </nav>
+
+      <div id="backend-status" class="status-pill">
+        <span class="status-dot"></span>
+        <span>Подключение...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- =================================================================== -->
+    <!-- VIEW 1 (DEFAULT): ANALYZER + LLM STRUCTURED REPORT                  -->
+    <!-- =================================================================== -->
+    <section id="view-analyzer" class="view active">
+      <div class="section-head">
+        <div>
+          <h1 class="section-title">Анализатор защиты и отчёт LLM</h1>
+          <p class="section-desc">Разбор 23 реальных защит НИР, расчёт метрик речи/ROUGE и генерация структурированного отчёта по трекам ИТМО</p>
+        </div>
+        <div class="segmented">
+          <button class="seg-btn active" id="mode-btn-inspector" onclick="switchAnalyzerMode('inspector')">23 защиты НИР</button>
+          <button class="seg-btn" id="mode-btn-live" onclick="switchAnalyzerMode('live')">Свой текст / JSON</button>
+        </div>
+      </div>
+
+      <!-- Mode A: Real 23 Defenses -->
+      <div id="analyzer-inspector" class="grid-sidebar">
+        <div class="card" style="padding:12px;">
+          <div class="field" style="margin-bottom:8px;">
+            <input type="text" id="inspector-search" placeholder="Поиск защиты..." oninput="renderInspectorList()" />
+          </div>
+          <div class="defense-list" id="inspector-list"></div>
+        </div>
+
+        <div class="card" id="inspector-detail"></div>
+      </div>
+
+      <!-- Mode B: Custom Speech + Slide / JSON -->
+      <div id="analyzer-live" style="display:none;">
+        <div class="grid-2" style="align-items:start;">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+              <h3 style="margin:0;font-size:15px;">Входные данные</h3>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn btn-sm" onclick="loadLivePreset('free')">Свободная речь</button>
+                <button class="btn btn-sm" onclick="loadLivePreset('reading')">Чтение со слайда</button>
+                <button class="btn btn-sm" onclick="loadLivePreset('mixed')">Филлеры + шум</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="live-slide">
+                <span>Текст слайда (OCR / PDF)</span>
+                <span id="live-slide-words" style="font-family:var(--font-mono);color:var(--ink-muted);">0 слов</span>
+              </label>
+              <textarea id="live-slide" placeholder="Вставьте текст слайда..."></textarea>
+            </div>
+
+            <div class="field">
+              <label for="live-speech">
+                <span>Расшифровка речи студента</span>
+                <span id="live-speech-words" style="font-family:var(--font-mono);color:var(--ink-muted);">0 слов</span>
+              </label>
+              <textarea id="live-speech" placeholder="Вставьте текст речи..."></textarea>
+            </div>
+
+            <div class="field">
+              <label><span>Или загрузите JSON защиты</span></label>
+              <input type="file" id="live-json-upload" accept=".json" onchange="handleJsonUpload(event)" style="font-size:12px;" />
+            </div>
+
+            <div class="sliders-grid" style="margin-top:14px;">
+              <div class="field">
+                <label><span>Темп речи (WPM)</span><span id="val-wpm" class="num">104</span></label>
+                <input type="range" id="sl-wpm" min="65" max="155" step="1" value="104" oninput="syncSliders()" />
+              </div>
+              <div class="field">
+                <label><span>Интонация (полутоны)</span><span id="val-pitch" class="num">2.05</span></label>
+                <input type="range" id="sl-pitch" min="0.9" max="3.0" step="0.05" value="2.05" oninput="syncSliders()" />
+              </div>
+              <div class="field">
+                <label><span>Паузы ≥ 1.5 с (/мин)</span><span id="val-pauses" class="num">0.60</span></label>
+                <input type="range" id="sl-pauses" min="0" max="3.0" step="0.05" value="0.60" oninput="syncSliders()" />
+              </div>
+              <div class="field">
+                <label><span>Качество звука SNR (дБ)</span><span id="val-snr" class="num">42</span></label>
+                <input type="range" id="sl-snr" min="3" max="75" step="1" value="42" oninput="syncSliders()" />
+              </div>
+              <div class="field">
+                <label><span>Секунд на слайд</span><span id="val-sps" class="num">34</span></label>
+                <input type="range" id="sl-sps" min="6" max="95" step="1" value="34" oninput="syncSliders()" />
+              </div>
+              <div class="field">
+                <label><span>Задержка ответа Q&amp;A (с)</span><span id="val-lat" class="num">1.8</span></label>
+                <input type="range" id="sl-lat" min="0.4" max="8.0" step="0.1" value="1.8" oninput="syncSliders()" />
+              </div>
+            </div>
+
+            <div style="display:flex;gap:8px;margin-top:8px;">
+              <button class="btn btn-primary" style="flex:1;" onclick="runLiveAnalysis()">Рассчитать метрики</button>
+              <button class="btn" onclick="downloadLiveJson()">Скачать JSON</button>
+            </div>
+          </div>
+
+          <div class="card" id="live-result-card"></div>
+        </div>
+      </div>
+
+      <!-- Structured Report Document (always prominent, auto-synced with selected defense) -->
+      <section class="report-sheet" id="llm-report-panel" aria-label="Структурированный отчёт">
+        <div class="report-toolbar">
+          <div>
+            <div class="report-eyebrow">Zoom-to-Feedback · Итоговый отчёт OSA.Edu · LLM + критерии ИТМО</div>
+            <h2 class="report-heading" id="report-source-badge">Защита #13 · Звода Полина</h2>
+          </div>
+
+          <div class="report-controls">
+            <select id="rep-track" class="rep-select" onchange="generateLLMReport()" aria-label="Трек ИТМО">
+              <option value="Research">Трек: Research</option>
+              <option value="Industry">Трек: Industry</option>
+              <option value="Startup">Трек: Startup</option>
+              <option value="Education">Трек: Education</option>
+            </select>
+            <button class="btn btn-accent" id="btn-gen-report" onclick="generateLLMReport()">Обновить отчёт</button>
+            <button class="btn btn-sm" onclick="downloadReportMd()">.md</button>
+            <button class="btn btn-sm" onclick="downloadReportJson()">.json</button>
+          </div>
+        </div>
+
+        <details class="llm-settings-fold">
+          <summary>Подключить свою LLM по API-ключу (OpenAI / OpenRouter / Groq / Gemini) — опционально</summary>
+          <div class="llm-settings-grid">
+            <div class="field" style="margin:0;">
+              <label for="rep-provider"><span>Провайдер</span></label>
+              <select id="rep-provider">
+                <option value="auto">Авто (по ключу или калиброванный движок)</option>
+                <option value="offline">Калиброванный офлайн (без ключа)</option>
+                <option value="openai">OpenAI (gpt-4o-mini)</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="groq">Groq (llama-3.3-70b)</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="openai_compatible">Локальный OpenAI-API</option>
+              </select>
+            </div>
+            <div class="field" style="margin:0;">
+              <label for="rep-api-key"><span>API-ключ</span></label>
+              <input type="password" id="rep-api-key" placeholder="sk-... / AIza..." autocomplete="off" />
+            </div>
+            <div class="field" style="margin:0;">
+              <label for="rep-model"><span>Модель (опционально)</span></label>
+              <input type="text" id="rep-model" placeholder="По умолчанию" />
+            </div>
+          </div>
+        </details>
+
+        <div id="llm-report-output" class="report-body"></div>
+      </section>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 2: INTERACTIVE END-TO-END PIPELINE                             -->
+    <!-- =================================================================== -->
+    <section id="view-pipeline" class="view">
+      <div class="section-head">
+        <div>
+          <h1 class="section-title">Пайплайн обработки защиты</h1>
+          <p class="section-desc">Полный маршрут от записи Zoom до структурированного отчёта LLM — нажмите на любой этап, чтобы посмотреть модели и реальный выход</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <select id="pipe-defense-select" class="rep-select" onchange="renderPipelineInspector()" aria-label="Пример защиты для пайплайна"></select>
+          <button class="btn btn-sm" onclick="openSelectedPipeDefense()">В анализатор →</button>
+        </div>
+      </div>
+
+      <!-- Interactive DAG: Input -> Audio & Video branches -> Merge -> LLM Report -->
+      <div class="pipe-dag" id="pipe-dag">
+        <button type="button" class="pipe-node pipe-node-entry" data-stage="input" onclick="selectPipelineStage('input')">
+          <span class="pipe-tag">Вход</span>
+          <strong>Запись Zoom</strong>
+          <small>MP4 · звук + экран</small>
+        </button>
+
+        <div class="pipe-arrow" aria-hidden="true">→</div>
+
+        <div class="pipe-branches">
+          <div class="pipe-branch">
+            <div class="pipe-branch-head">
+              <span>Аудио-ветка (речь и голос)</span>
+              <span>GPU T4 / CPU</span>
+            </div>
+            <div class="pipe-branch-row">
+              <button type="button" class="pipe-node" data-stage="vad" onclick="selectPipelineStage('vad')">
+                <span class="pipe-tag">Этап 1</span>
+                <strong>Звук и паузы</strong>
+                <small>ffmpeg 16 кГц · Silero-VAD</small>
+              </button>
+              <span class="pipe-subarrow" aria-hidden="true">→</span>
+              <button type="button" class="pipe-node" data-stage="asr" onclick="selectPipelineStage('asr')">
+                <span class="pipe-tag">Этап 2</span>
+                <strong>Речь и интонация</strong>
+                <small>Whisper v3-turbo · librosa</small>
+              </button>
+              <span class="pipe-subarrow" aria-hidden="true">→</span>
+              <button type="button" class="pipe-node" data-stage="diar" onclick="selectPipelineStage('diar')">
+                <span class="pipe-tag">Этап 3</span>
+                <strong>Диаризация Q&amp;A</strong>
+                <small>ECAPA-TDNN · якорь 45 с</small>
+              </button>
+            </div>
+          </div>
+
+          <div class="pipe-branch">
+            <div class="pipe-branch-head">
+              <span>Видео-ветка (слайды и возвраты)</span>
+              <span>CPU · 1 кадр/с</span>
+            </div>
+            <div class="pipe-branch-row">
+              <button type="button" class="pipe-node" data-stage="slides" onclick="selectPipelineStage('slides')">
+                <span class="pipe-tag">Этап 4</span>
+                <strong>Смены и возвраты</strong>
+                <small>SSIM &lt; 0.92 · возврат ≥ 0.93</small>
+              </button>
+              <span class="pipe-subarrow" aria-hidden="true">→</span>
+              <button type="button" class="pipe-node" data-stage="ocr" onclick="selectPipelineStage('ocr')">
+                <span class="pipe-tag">Этап 5</span>
+                <strong>Текст со слайдов</strong>
+                <small>Tesseract OCR (RU + EN)</small>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pipe-arrow" aria-hidden="true">→</div>
+
+        <div class="pipe-tail">
+          <button type="button" class="pipe-node" data-stage="merge" onclick="selectPipelineStage('merge')">
+            <span class="pipe-tag">Этап 6</span>
+            <strong>ROUGE + 3 уровня</strong>
+            <small>Склейка · калибровка порогов</small>
+          </button>
+          <span class="pipe-subarrow" aria-hidden="true">→</span>
+          <button type="button" class="pipe-node pipe-node-out" data-stage="llm" onclick="selectPipelineStage('llm')">
+            <span class="pipe-tag">Выход</span>
+            <strong>LLM → Отчёт</strong>
+            <small>Критерии ИТМО · 5 вопросов</small>
+          </button>
+        </div>
+      </div>
+
+      <!-- Active Stage Detail + Live Output JSON -->
+      <div class="pipe-inspector" id="pipe-inspector"></div>
+
+      <!-- End-to-End Timing & Data Contract Summary -->
+      <div style="margin-top:22px;">
+        <h3 style="margin:0 0 10px;font-size:12.5px;text-transform:uppercase;letter-spacing:0.05em;color:var(--ink-muted);">Сводка прохождения данных (20-минутная защита на GPU T4)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Этап</th>
+                <th>Метод / модель</th>
+                <th>Вход → Выход</th>
+                <th class="num">Время</th>
+                <th>Результат проверки</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="clickable" onclick="selectPipelineStage('vad')">
+                <td><strong>1. Звук и паузы</strong></td>
+                <td><code>ffmpeg</code> + <code>Silero-VAD</code></td>
+                <td>MP4 → 16 кГц WAV, паузы ≥ 1.5 с, SNR/RMS</td>
+                <td class="num">~4 с</td>
+                <td>ROC-AUC 0.88, техфильтр без штрафа</td>
+              </tr>
+              <tr class="clickable" onclick="selectPipelineStage('asr')">
+                <td><strong>2. Речь и голос</strong></td>
+                <td><code>faster-whisper v3-turbo</code> + <code>librosa</code></td>
+                <td>WAV → текст с таймкодами, WPM, филлеры, интонация</td>
+                <td class="num">~52 с</td>
+                <td>4.2× быстрее large-v3, 0 галлюцинаций</td>
+              </tr>
+              <tr class="clickable" onclick="selectPipelineStage('diar')">
+                <td><strong>3. Диаризация Q&amp;A</strong></td>
+                <td><code>SpeechBrain ECAPA-TDNN</code></td>
+                <td>Доклад (якорь 45 с) + Q&amp;A → студент vs комиссия</td>
+                <td class="num">~5 с</td>
+                <td>18.5× быстрее pyannote, r = +0.75 с экспертом</td>
+              </tr>
+              <tr class="clickable" onclick="selectPipelineStage('slides')">
+                <td><strong>4. Слайды и возвраты</strong></td>
+                <td><code>SSIM (0.92 / 0.93)</code></td>
+                <td>Видео 1 кадр/с → 404 уник. слайда, 109 возвратов</td>
+                <td class="num">~18 с</td>
+                <td>Плато устойчивости порога 0.86–0.98</td>
+              </tr>
+              <tr class="clickable" onclick="selectPipelineStage('ocr')">
+                <td><strong>5. Текст экрана</strong></td>
+                <td><code>Tesseract OCR (rus+eng)</code></td>
+                <td>Кадры слайдов → очищенный текст, плотность слов</td>
+                <td class="num">~14 с</td>
+                <td>Точнее RapidOCR на плотных научных слайдах</td>
+              </tr>
+              <tr class="clickable" onclick="selectPipelineStage('merge')">
+                <td><strong>6. ROUGE + 3 уровня</strong></td>
+                <td><code>ROUGE-2/L (RU/EN stem)</code></td>
+                <td>Речь + слайды → 4 профиля чтения + JSON сигналов</td>
+                <td class="num">&lt; 1 с</td>
+                <td>Калибровка F1: 0.00 → 0.57–0.70 (AUC до 0.93)</td>
+              </tr>
+              <tr class="clickable" onclick="selectPipelineStage('llm')">
+                <td><strong>7. LLM + критерии</strong></td>
+                <td><code>OpenAI / OpenRouter / Groq / Gemini</code></td>
+                <td>JSON сигналов + трек ИТМО → отчёт (.json / .md)</td>
+                <td class="num">~3–6 с</td>
+                <td>Критичность, оценки 0–3, советы, 5 вопросов Q&amp;A</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 3: COHORT OF 23 DEFENSES                                       -->
+    <!-- =================================================================== -->
+    <section id="view-cohort" class="view">
+      <div class="section-head">
+        <div>
+          <h1 class="section-title">Когорта: 23 летние защиты НИР</h1>
+          <p class="section-desc">4 профиля чтения, распределение ROUGE-L и таблица метрик (клик по точке или строке открывает разбор)</p>
+        </div>
+        <div class="segmented" id="profile-filters">
+          <button class="seg-btn active" data-prof="all" onclick="setProfileFilter('all')">Все (23)</button>
+          <button class="seg-btn" data-prof="independent" onclick="setProfileFilter('independent')">Свободная (9)</button>
+          <button class="seg-btn" data-prof="notes_reading" onclick="setProfileFilter('notes_reading')">С конспекта (8)</button>
+          <button class="seg-btn" data-prof="slide_reading" onclick="setProfileFilter('slide_reading')">Со слайда (4)</button>
+          <button class="seg-btn" data-prof="both" onclick="setProfileFilter('both')">Оба сигнала (2)</button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:18px;">
+        <div class="card">
+          <h3 style="margin:0 0 2px;font-size:14.5px;">4 профиля подачи: интонация vs ROUGE-L</h3>
+          <p style="margin:0 0 10px;font-size:12px;color:var(--ink-muted);">Пороги: интонация &lt; 1.80 пт · ROUGE-L ≥ 0.137 (p75)</p>
+          <div class="chart-container" id="svg-quadrant"></div>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 2px;font-size:14.5px;">Чтение со слайдов (ROUGE-L F1)</h3>
+          <p style="margin:0 0 10px;font-size:12px;color:var(--ink-muted);">Медиана 0.113 · порог p90 = 0.200 · топ-3: #13, #02, #09</p>
+          <div class="chart-container" id="svg-rouge-bars"></div>
+        </div>
+      </div>
+
+      <div class="card" style="padding:14px 16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+          <h3 style="margin:0;font-size:14.5px;">Сводная таблица (N = 23)</h3>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="cohort-lang-filter" style="width:auto;padding:5px 8px;font-size:12px;" onchange="renderCohortTable()">
+              <option value="all">Все языки</option>
+              <option value="ru">RU</option>
+              <option value="en">EN</option>
+            </select>
+            <input type="text" id="cohort-search" placeholder="Фильтр..." style="width:170px;padding:5px 8px;font-size:12px;" oninput="renderCohortTable()" />
+          </div>
+        </div>
+        <div class="table-wrap" style="border:none;">
+          <table id="cohort-table">
+            <thead>
+              <tr>
+                <th onclick="sortCohort('defense_id')">ID ↕</th>
+                <th onclick="sortCohort('lang')">Язык ↕</th>
+                <th onclick="sortCohort('reading_profile')">Профиль ↕</th>
+                <th class="num" onclick="sortCohort('speech_wpm')">WPM ↕</th>
+                <th class="num" onclick="sortCohort('fillers_pct')">Филлеры % ↕</th>
+                <th class="num" onclick="sortCohort('pauses_per_min')">Паузы/м ↕</th>
+                <th class="num" onclick="sortCohort('pitch_std_st')">Интонация ↕</th>
+                <th class="num" onclick="sortCohort('qa_student_wpm')">Q&amp;A WPM ↕</th>
+                <th class="num" onclick="sortCohort('unique_slides')">Слайды ↕</th>
+                <th class="num" onclick="sortCohort('revisits')">Возвраты ↕</th>
+                <th class="num" onclick="sortCohort('avg_rougeL_f1')">ROUGE-L ↕</th>
+                <th class="num" onclick="sortCohort('max_rougeL_f1')">Max ROUGE ↕</th>
+              </tr>
+            </thead>
+            <tbody id="cohort-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 3: RESEARCH PLOTS                                              -->
+    <!-- =================================================================== -->
+    <section id="view-research" class="view">
+      <div class="section-head">
+        <div>
+          <h1 class="section-title">Графики и бенчмарки</h1>
+          <p class="section-desc">Калибровка порогов, сравнение моделей, SSIM, ROUGE и кросс-модальный анализ (клик увеличивает график)</p>
+        </div>
+      </div>
+
+      <h3 style="margin:0 0 10px;font-size:14px;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-muted);">1. Аудио-метрики, калибровка и бенчмарк моделей</h3>
+      <div class="grid-2" id="gallery-audio"></div>
+
+      <h3 style="margin:24px 0 10px;font-size:14px;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-muted);">2. Выравнивание слайдов (SSIM + OCR)</h3>
+      <div class="grid-2" id="gallery-slides"></div>
+
+      <h3 style="margin:24px 0 10px;font-size:14px;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-muted);">3. ROUGE, 4 профиля чтения и критерии</h3>
+      <div class="grid-2" id="gallery-rouge"></div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 4: ITMO CRITERIA & TESTS                                       -->
+    <!-- =================================================================== -->
+    <section id="view-criteria" class="view">
+      <div class="section-head">
+        <div>
+          <h1 class="section-title">Критерии оценки ИТМО</h1>
+          <p class="section-desc">3 уровня сигналов, 4 блокера допуска и рубрика по 4 трекам AI Talent Hub</p>
+        </div>
+        <button class="btn btn-primary" onclick="runUnitTests()">Запустить юнит-тесты</button>
+      </div>
+
+      <div id="test-output-banner" style="display:none;margin-bottom:16px;"></div>
+
+      <div class="tier-stack" style="margin:0 0 20px;">
+        <div class="tier-box tech">
+          <h4><span>1. Техфильтр</span><span class="badge">Без штрафа</span></h4>
+          <p style="font-size:12.5px;color:var(--ink-secondary);margin:0;">Проблемы записи, не оценивают знания: <code>SNR &lt; 10 дБ</code>, <code>RMS &lt; -35 дБ</code>, клиппинг, чёрный экран <code>&gt; 30 с</code>.</p>
+        </div>
+        <div class="tier-box core">
+          <h4><span>2. Основные сигналы</span><span class="badge badge-danger">Для LLM и эксперта</span></h4>
+          <p style="font-size:12.5px;color:var(--ink-secondary);margin:0;">Чтение со слайдов (<code>ROUGE-L ≥ 0.20</code>), монотонность (<code>&lt; 1.80 пт</code>), просадка темпа и задержка в Q&amp;A.</p>
+        </div>
+        <div class="tier-box soft">
+          <h4><span>3. Мягкие советы</span><span class="badge">Без штрафа</span></h4>
+          <p style="font-size:12.5px;color:var(--ink-secondary);margin:0;">Слова-паразиты (<code>&gt; 1.59%</code>), темп (<code>&lt; 93.5</code> / <code>&gt; 115.8 WPM</code>), паузы (<code>&gt; 0.97/м</code>), плотные слайды.</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:18px;">
+        <h3 style="margin:0 0 10px;font-size:14.5px;">4 блокера допуска к защите</h3>
+        <div class="grid-2" id="blockers-grid"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+          <h3 style="margin:0;font-size:14.5px;">Рубрика по трекам ИТМО (шкала 0–3)</h3>
+          <div class="segmented" id="track-switcher">
+            <button class="seg-btn active" onclick="renderTrack('Research')">Research</button>
+            <button class="seg-btn" onclick="renderTrack('Industry')">Industry</button>
+            <button class="seg-btn" onclick="renderTrack('Startup')">Startup</button>
+            <button class="seg-btn" onclick="renderTrack('Education')">Education</button>
+          </div>
+        </div>
+        <div class="grid-3" id="track-rubric-grid"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 5: ABOUT / PROJECT PAGE                                        -->
+    <!-- =================================================================== -->
+    <section id="view-overview" class="view">
+      <div class="section-head">
+        <div>
+          <h1 class="section-title">Zoom-to-Feedback: автопроверка видеовыступлений НИР в OSA.Edu</h1>
+          <p class="section-desc">AIST Lab, ИТМО · Деменева Юлия Андреевна · Научный руководитель: Андрей Гетманов</p>
+        </div>
+      </div>
+
+      <div style="max-width:860px;margin-bottom:24px;font-size:14.5px;line-height:1.65;color:var(--ink-secondary);">
+        <p style="margin:0 0 10px;">
+          <strong>Zoom-to-Feedback</strong> — система автоматической проверки видеовыступлений НИР и ВКР по записям Zoom в платформе <strong>OSA.Edu</strong>.
+          Пайплайн объединяет анализ речи и видеозаписи слайдов, проверяет дословное чтение с экрана и с конспекта,
+          сопоставляет метрики с критериями AI Talent Hub ИТМО и формирует через LLM структурированный отчёт
+          с уровнем критичности, рекомендациями и вероятными вопросами комиссии.
+        </p>
+        <p style="margin:0;color:var(--ink-muted);font-size:13.5px;">
+          Калибровка выполнена на 23 летних защитах НИР (~8 часов видео, RU/EN, 404 уникальных слайда, 6 832 фразы, 109 возвратов на Q&amp;A).
+          После подбора порогов под русскую речь F1 вырос с 0.00 до 0.57–0.70 (ROC-AUC до 0.93), корреляция темпа речи в Q&amp;A со слепой разметкой эксперта — r = +0.75 (p &lt; 0.01).
+        </p>
+      </div>
+
+      <div style="margin-bottom:28px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+          <h3 style="margin:0;font-size:13.5px;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-muted);">Схема работы системы</h3>
+          <button class="btn btn-sm" onclick="switchView('pipeline')">Интерактивный пайплайн →</button>
+        </div>
+        <div style="border:1px solid var(--border);border-radius:var(--radius);padding:16px;background:#ffffff;">
+          <img src="plots/14_slide4_architecture.png" alt="Схема работы OSA.Edu" style="width:100%;max-width:960px;display:block;margin:0 auto;cursor:zoom-in;" onclick="openLightbox('plots/14_slide4_architecture.png', 'Схема работы системы OSA.Edu', 'Аудио-ветка + видео-ветка + анализ LLM с критериями ИТМО -> структурированный отчёт')" />
+        </div>
+      </div>
+
+      <div>
+        <h3 style="margin:0 0 10px;font-size:13.5px;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-muted);">Выбранные модели по итогам бенчмарка (GPU T4)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Компонент</th>
+                <th>Модель</th>
+                <th>Результат</th>
+                <th>С чем сравнивали</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Распознавание речи (ASR)</strong></td>
+                <td><code>faster-whisper large-v3-turbo</code></td>
+                <td>4.2× быстрее, 0 галлюцинаций, максимум ML-терминов</td>
+                <td>Whisper large-v3, GigaAM v3, CrisperWhisper</td>
+              </tr>
+              <tr>
+                <td><strong>Детекция речи и пауз (VAD)</strong></td>
+                <td><code>Silero-VAD</code></td>
+                <td>ROC-AUC 0.88, устойчив к шуму Zoom</td>
+                <td>Silero (0.35), librosa energy split</td>
+              </tr>
+              <tr>
+                <td><strong>Диаризация Q&amp;A</strong></td>
+                <td><code>SpeechBrain ECAPA-TDNN</code></td>
+                <td>18.5× быстрее pyannote, 0.73 ГБ VRAM</td>
+                <td>pyannote-3.1 + 45-сек голосовой якорь</td>
+              </tr>
+              <tr>
+                <td><strong>Слайды и текст экрана</strong></td>
+                <td><code>SSIM (0.92) + Tesseract OCR</code></td>
+                <td>Плато устойчивости 0.86–0.98, 404 слайда, 109 возвратов</td>
+                <td>RapidOCR, unigram overlap</td>
+              </tr>
+              <tr>
+                <td><strong>Отчёт и рекомендации</strong></td>
+                <td><code>LLM + критерии ИТМО</code></td>
+                <td>Критичность, рекомендации по 3 уровням, 5 вопросов Q&amp;A</td>
+                <td>OpenAI / OpenRouter / Groq / Gemini / офлайн</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>Zoom-to-Feedback: автопроверка видеовыступлений НИР в OSA.Edu · AIST Lab, ИТМО · Деменева Юлия Андреевна</span>
+      <span>Выборка: 23 защиты НИР · 15/15 юнит-тестов</span>
+    </footer>
+  </main>
+
+  <div class="chart-tooltip" id="chart-tooltip"></div>
+
+  <div class="lightbox" id="lightbox" onclick="closeLightbox(event)">
+    <div class="lightbox-inner" onclick="event.stopPropagation()">
+      <div class="lightbox-head">
+        <strong id="lightbox-title">График</strong>
+        <button class="btn btn-sm" onclick="closeLightbox()">Закрыть</button>
+      </div>
+      <img id="lightbox-img" src="" alt="" />
+      <div id="lightbox-desc" style="font-size:12.5px;color:var(--ink-muted);"></div>
+    </div>
+  </div>
+
+  <script src="data/defenses_bundle.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
