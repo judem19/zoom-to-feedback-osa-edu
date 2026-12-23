@@ -1,7 +1,4 @@
-/* ==========================================================================
-   OSA.Edu — Minimal Engineering UI (AIST Lab, ITMO)
-   Flat Swiss / GitHub / Linear aesthetic: pure white, 1px rules, zero slop.
-   ========================================================================== */
+/* Zoom-to-Feedback (OSA.Edu) styles */
 
 :root {
   --bg: #ffffff;
@@ -13,7 +10,7 @@
   --border: #e5e7eb;
   --border-strong: #d1d5db;
 
-  /* Strictly restrained AIST palette (no rainbow) */
+  /* Palette */
   --aist-red: #e5484d;
   --aist-red-dark: #b91c1c;
   --aist-red-soft: #fef2f2;
@@ -60,7 +57,7 @@ code {
   color: var(--ink);
 }
 
-/* Topbar: flat 52px bar, underline tabs, zero floating pills */
+/* Header */
 .topbar {
   position: sticky;
   top: 0;
@@ -193,7 +190,7 @@ code {
   color: var(--ink-muted);
 }
 
-/* Flat structural panels (no drop shadows, sharp 4px corners) */
+/* Cards */
 .card {
   background: #ffffff;
   border: 1px solid var(--border);
@@ -208,7 +205,7 @@ code {
   max-width: 100%;
 }
 
-/* Horizontal stat strip (editorial Swiss style, no 5 bubbly cards) */
+/* Stat strip */
 .kpi-strip {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -257,7 +254,7 @@ code {
 .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .grid-sidebar { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }
 
-/* Buttons: sharp 4px, flat */
+/* Buttons */
 .btn {
   appearance: none;
   border: 1px solid var(--border-strong);
@@ -302,7 +299,7 @@ code {
 
 .btn-sm { padding: 5px 10px; font-size: 12px; }
 
-/* Segmented control: flat tabs */
+/* Segmented control */
 .segmented {
   display: inline-flex;
   border: 1px solid var(--border-strong);
@@ -331,7 +328,7 @@ code {
   font-weight: 600;
 }
 
-/* Badges: crisp 1px flat labels */
+/* Badges */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -350,7 +347,7 @@ code {
 .badge-indigo { background: #f9fafb; border-color: #e5e7eb; color: #4b5563; }
 .badge-neutral { background: #fafafa; border-color: #e5e7eb; color: #4b5563; }
 
-/* Interactive Pipeline DAG & Stage Inspector */
+/* Pipeline */
 .pipe-dag {
   display: grid;
   grid-template-columns: 138px 18px minmax(0, 1fr) 18px 295px;
@@ -890,7 +887,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-fam
   color: var(--ink-secondary);
 }
 
-/* Structured Report Document Sheet */
+/* Report */
 .report-sheet {
   margin-top: 22px;
   background: #ffffff;
@@ -1228,7 +1225,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-fam
 
   .card { padding: 14px 12px; }
 
-  /* Segmented controls wrap cleanly on mobile */
+  /* Mobile controls */
   .segmented {
     display: flex;
     flex-wrap: wrap;
@@ -1242,7 +1239,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-fam
     border-bottom: 1px solid var(--border);
   }
 
-  /* Defense list becomes sleek horizontal swipe strip on phones */
+  /* Horizontal defense list on mobile */
   .defense-list {
     flex-direction: row;
     overflow-x: auto;
@@ -1296,7 +1293,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-fam
   .lightbox { padding: 10px; }
   .lightbox-inner { padding: 12px; max-height: 94vh; }
 
-  /* Criteria table inside report stacks cleanly on phones without horizontal scroll */
+  /* Criteria table on mobile */
   .rep-crit-table thead { display: none; }
   .rep-crit-table, .rep-crit-table tbody, .rep-crit-table tr, .rep-crit-table td {
     display: block;

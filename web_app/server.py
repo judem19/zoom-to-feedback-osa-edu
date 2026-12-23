@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
-"""
-OSA.Edu — Multimodal Defense Evaluation Web Server (AIST Lab, ITMO).
-
-Uses Python standard library + audio_module/audio_pipeline.py directly.
-Zero external pip dependencies required to launch the web interface and live analyzer.
-
-Usage:
-    python3 web_app/server.py --port 8080
-"""
+"""HTTP server for Zoom-to-Feedback (OSA.Edu)."""
 
 from __future__ import annotations
 
@@ -235,7 +227,7 @@ def evaluate_defense_record(defense: Dict[str, Any], thresholds: Dict[str, float
 
 class OSAHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:
-        # Clean concise logging
+        
         sys.stdout.write(f"[OSA.Edu] {self.address_string()} - {format % args}\n")
         sys.stdout.flush()
 
@@ -382,8 +374,8 @@ _ACTIVE_SERVERS: Dict[int, ReusableThreadingHTTPServer] = {}
 
 
 def start_background_server(host: str = "0.0.0.0", port: int = 8501) -> ReusableThreadingHTTPServer:
-    """Starts (or cleanly restarts) the OSA.Edu server in a daemon thread (safe across Colab re-runs)."""
-    # Shut down any previously started OSA.Edu server even across exec_module reloads
+    """Start background HTTP server."""
+    # Stop previous server instance if reloading in Colab
     prev_global = getattr(sys, "_osa_edu_server", None)
     if prev_global is not None:
         try:

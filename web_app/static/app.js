@@ -1,8 +1,4 @@
-/* ==========================================================================
-   OSA.Edu Interactive Frontend Controller
-   Connects to Python server (/api/data, /api/analyze-live, /api/run-tests)
-   with graceful static fallback to data/defenses_data.json
-   ========================================================================== */
+/* Zoom-to-Feedback (OSA.Edu) frontend */
 
 const STATE = {
   dataset: null,
@@ -231,24 +227,6 @@ const RESEARCH_PLOTS = {
   ],
 };
 
-const LIVE_PRESETS = {
-  free: {
-    slide: "Сравнение архитектур ASR на 23 защитах НИР ИТМО. Метрики: RTF, Term Recall, Filler Retention, Peak VRAM. Победитель: faster-whisper large-v3-turbo (RTF 0.044, Term Recall 0.42, 0 галлюцинаций).",
-    speech: "Мы проверили шесть вариантов распознавания речи на записях реальных защит. Главная проблема заключалась в том, что модели либо теряли англоязычные термины машинного обучения, либо работали слишком медленно. В итоге оптимальным оказался ускоренный вариант Whisper: он обрабатывает двадцатиминутную защиту меньше чем за минуту и сохраняет ключевую терминологию без зацикливаний.",
-    wpm: 106, pitch: 2.25, pauses: 0.45, snr: 52, sps: 34, lat: 1.5,
-  },
-  reading: {
-    slide: "Предложен мультимодальный пайплайн оценки защит НИР на базе faster-whisper, Silero-VAD, SSIM и ROUGE-L. Откалиброванные пороги повысили F1 детекции с нуля до семидесяти процентов на выборке из двадцати трех защит.",
-    speech: "Предложен мультимодальный пайплайн оценки защит НИР на базе faster-whisper, Silero-VAD, SSIM и ROUGE-L. Откалиброванные пороги повысили F1 детекции с нуля до семидесяти процентов на выборке из двадцати трех защит.",
-    wpm: 122, pitch: 1.45, pauses: 0.2, snr: 48, sps: 29, lat: 2.1,
-  },
-  mixed: {
-    slide: "Диаризация Q&A через SpeechBrain ECAPA-TDNN и pyannote-3.1 с 45-секундным голосовым якорем студента. Ускорение в 18.5 раз при потреблении 0.73 ГБ видеопамяти без токена HuggingFace.",
-    speech: "Ну, ээ, здесь мы как бы сравнивали два способа диаризации, грубо говоря, чтобы отделить студента от комиссии. То есть, эээ, мы берём якорь из доклада и, ну, в принципе, SpeechBrain работает в восемнадцать раз быстрее, так сказать, на самом деле без токена.",
-    wpm: 88, pitch: 1.95, pauses: 1.45, snr: 8, sps: 66, lat: 5.8,
-  },
-};
-
 const RUBRIC_LABELS = {
   relevance_confirmed_problem: "Актуальность и подтверждённая проблема (Вход)",
   practical_value: "Практическая ценность",
@@ -259,9 +237,7 @@ const RUBRIC_LABELS = {
   track_specific: "Специфика трека",
 };
 
-// ==========================================================================
 // Bootstrap & Data Loading
-// ==========================================================================
 async function initApp() {
   bindNavTabs();
   renderResearchGallery();
@@ -326,9 +302,7 @@ function setBackendBadge(online, text) {
   el.innerHTML = `<span class="status-dot" style="background:${online ? "#1f2937" : "#9ca3af"}"></span><span>${text}</span>`;
 }
 
-// ==========================================================================
 // Navigation
-// ==========================================================================
 function bindNavTabs() {
   document.querySelectorAll(".nav-tab").forEach((btn) => {
     btn.addEventListener("click", () => switchView(btn.dataset.view));
@@ -363,9 +337,7 @@ function switchAnalyzerMode(mode) {
   }
 }
 
-// ==========================================================================
 // View 2: Interactive End-to-End Pipeline DAG & Live Stage Inspector
-// ==========================================================================
 function initPipelineTab() {
   const sel = document.getElementById("pipe-defense-select");
   const defs = (STATE.dataset || window.OSA_EMBEDDED_DATA || {}).defenses || [];
@@ -447,9 +419,7 @@ function openSelectedPipeDefense() {
   switchView("analyzer");
 }
 
-// ==========================================================================
 // View 2A: 23 Defenses Inspector
-// ==========================================================================
 function profileBadgeHtml(code, label) {
   const map = {
     independent: "badge-ok",
@@ -606,9 +576,7 @@ function downloadDefenseDossier(defenseId) {
   });
 }
 
-// ==========================================================================
 // View 2B: Custom JSON Upload & Report
-// ==========================================================================
 function initJsonUploader() {
   const ta = document.getElementById("live-json-text");
   const card = document.getElementById("live-result-card");
@@ -763,95 +731,7 @@ function analyzeCustomJsonText(scrollToReport = true, sourceName = "Пользо
   }
 }
 
-function renderLiveResult(res, rawSpeech) {
-  const card = document.getElementById("live-result-card");
-  const r = res.rouge;
-  const f = res.fillers;
-  const toneClass = {
-    ok: "badge-ok",
-    info: "badge-indigo",
-    warn: "badge-warn",
-    danger: "badge-danger",
-  }[res.profile.tone] || "badge-neutral";
-
-  const highlighted = buildHighlightedSpeech(rawSpeech, res.highlights?.matched_fillers || [], res.highlights?.matched_slide_words || []);
-
-  card.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-      <h3 style="margin:0;font-size:16px;">Результат анализа</h3>
-      <span class="badge ${toneClass}">${res.profile.label}</span>
-    </div>
-
-    <div class="metric-grid" style="margin-top:0;">
-      <div class="metric-box">
-        <div class="metric-box-label">ROUGE-L F1 (exact / stem)</div>
-        <div class="metric-box-val" style="color:${r.rougeL_f1 >= 0.20 ? "var(--aist-red)" : "var(--teal)"}">${fmt(r.rougeL_f1, 3)} <span style="font-size:13px;color:var(--ink-muted);">/ ${fmt(r.rougeL_stem_f1, 3)}</span></div>
-      </div>
-      <div class="metric-box">
-        <div class="metric-box-label">ROUGE-2 F1 (биграммы)</div>
-        <div class="metric-box-val" style="color:${r.rouge2_f1 >= 0.12 ? "var(--aist-red)" : "var(--indigo)"}">${fmt(r.rouge2_f1, 3)}</div>
-      </div>
-      <div class="metric-box">
-        <div class="metric-box-label">Elaboration Ratio</div>
-        <div class="metric-box-val">${fmt(r.elaboration_ratio, 2)}×</div>
-      </div>
-      <div class="metric-box">
-        <div class="metric-box-label">Слова-паразиты</div>
-        <div class="metric-box-val" style="color:${f.fillers_percent > 1.59 ? "var(--amber)" : "var(--teal)"}">${fmt(f.fillers_percent, 2)}% <span style="font-size:12px;color:var(--ink-muted);">(${f.fillers_total} шт)</span></div>
-      </div>
-    </div>
-
-    <div style="margin:12px 0;">
-      <div style="font-size:12px;font-weight:700;color:var(--ink-secondary);margin-bottom:6px;display:flex;gap:12px;flex-wrap:wrap;">
-        <span>Разметка транскрипта:</span>
-        <span><span class="hl-slide">совпадения со слайдом</span></span>
-        <span><span class="hl-filler">слова-паразиты / филлеры</span></span>
-      </div>
-      <div class="highlight-box">${highlighted}</div>
-    </div>
-
-    ${renderTierStackHtml(res.criteria_signals)}
-
-    <details style="margin-top:16px;">
-      <summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--indigo);">Показать JSON-выход для LLM (llm_input.json)</summary>
-      <pre class="code-block" style="margin-top:10px;">${escapeHtml(JSON.stringify(res.llm_input, null, 2))}</pre>
-    </details>
-  `;
-}
-
-function buildHighlightedSpeech(text, fillers, slideWords) {
-  let html = escapeHtml(text);
-  const slideSet = new Set(slideWords.map((w) => w.toLowerCase()));
-  const fillerSet = new Set(fillers.map((w) => w.toLowerCase()));
-
-  // Highlight multiword fillers first
-  fillers
-    .filter((f) => f.includes(" "))
-    .sort((a, b) => b.length - a.length)
-    .forEach((phrase) => {
-      const re = new RegExp(`(${escapeRegex(phrase)})`, "gi");
-      html = html.replace(re, `<span class="hl-filler">$1</span>`);
-    });
-
-  // Highlight single words
-  html = html.replace(/(<[^>]+>)|([а-яёa-z0-9]+)/gi, (m, tag, word) => {
-    if (tag) return tag;
-    const low = word.toLowerCase();
-    if (fillerSet.has(low)) return `<span class="hl-filler">${word}</span>`;
-    if (slideSet.has(low)) return `<span class="hl-slide">${word}</span>`;
-    return word;
-  });
-  return html;
-}
-
-function downloadLiveJson() {
-  if (!STATE.lastLiveJson) return;
-  downloadJson("osa_edu_live_llm_input.json", STATE.lastLiveJson);
-}
-
-// ==========================================================================
-// View 3: Cohort Interactive Charts & Table
-// ==========================================================================
+// Cohort charts & table
 function setProfileFilter(prof) {
   STATE.profileFilter = prof;
   document.querySelectorAll("#profile-filters .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.prof === prof));
@@ -1033,9 +913,7 @@ function renderCohortTable() {
     .join("");
 }
 
-// ==========================================================================
 // View 4: Research Plots Gallery + Lightbox
-// ==========================================================================
 function renderResearchGallery() {
   const renderGroup = (elId, items) => {
     document.getElementById(elId).innerHTML = items
@@ -1070,9 +948,7 @@ function closeLightbox() {
   document.getElementById("lightbox").classList.remove("open");
 }
 
-// ==========================================================================
 // View 5: Criteria, 4 Track Rubric & Live Unit Tests
-// ==========================================================================
 function renderCriteriaTab() {
   const nirCriteria = [
     {
@@ -1215,9 +1091,7 @@ async function runUnitTests() {
   }
 }
 
-// ==========================================================================
 // Tooltip & Helpers + Offline Fallback Logic
-// ==========================================================================
 function showTooltip(ev, encodedHtml) {
   const tt = document.getElementById("chart-tooltip");
   tt.innerHTML = decodeURIComponent(encodedHtml);
@@ -1269,9 +1143,7 @@ function downloadText(filename, text, mime = "text/markdown;charset=utf-8") {
   URL.revokeObjectURL(a.href);
 }
 
-// ==========================================================================
 // End-to-End LLM Structured Report Generator
-// ==========================================================================
 let lastGeneratedReport = null;
 
 const SIGNAL_TITLES_RU = {

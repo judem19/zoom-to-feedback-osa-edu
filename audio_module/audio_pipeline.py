@@ -104,9 +104,7 @@ class AudioPipelineConfig:
     language_hint: Optional[str] = None  # None = auto-detect + multilingual
 
 
-# =============================================================================
 # 1. Pure text & logic helpers (CPU-only, unit-tested)
-# =============================================================================
 
 def tokenize_words(text: str) -> List[str]:
     clean = re.sub(r"[^\w\s-]", " ", text.lower())
@@ -574,9 +572,7 @@ def align_transcript_with_slides(
     return unified
 
 
-# =============================================================================
 # 2. Media & ML blocks (lazy-imported when running on real audio/video)
-# =============================================================================
 
 def extract_wav(media_path: str, out_wav: str, start_time: Optional[str] = None, end_time: Optional[str] = None) -> str:
     cmd = ["ffmpeg", "-y", "-i", media_path]
