@@ -354,7 +354,13 @@ function switchAnalyzerMode(mode) {
   document.getElementById("analyzer-live").style.display = mode === "live" ? "block" : "none";
   document.getElementById("mode-btn-inspector").classList.toggle("active", mode === "inspector");
   document.getElementById("mode-btn-live").classList.toggle("active", mode === "live");
-  generateLLMReport();
+  const panel = document.getElementById("llm-report-panel");
+  if (mode === "live" && !STATE.uploadedDefense) {
+    if (panel) panel.style.display = "none";
+  } else {
+    if (panel) panel.style.display = "block";
+    generateLLMReport();
+  }
 }
 
 // ==========================================================================
@@ -605,32 +611,23 @@ function downloadDefenseDossier(defenseId) {
 // ==========================================================================
 function initJsonUploader() {
   const ta = document.getElementById("live-json-text");
-  if (!ta) return;
-  const sample = {
-    defense_id: "custom_defense_01",
-    student_name: "Пример из пайплайна",
-    audio_metrics: {
-      speech_wpm: 102.4,
-      fillers_pct: 1.25,
-      pauses_per_min: 0.65,
-      pitch_std_st: 1.92,
-      snr_db: 46.5,
-    },
-    slide_metrics: {
-      unique_slides: 14,
-      revisits: 4,
-      sec_per_slide: 36.0,
-      black_sec: 0,
-      avg_rougeL_f1: 0.235,
-      max_rougeL_f1: 0.61,
-    },
-    qa_metrics: {
-      qa_student_wpm: 108.0,
-      qa_answer_latency_sec: 1.4,
-    },
-  };
-  ta.value = JSON.stringify(sample, null, 2);
-  analyzeCustomJsonText(false);
+  const card = document.getElementById("live-result-card");
+  const statusEl = document.getElementById("live-json-status");
+  if (ta) ta.value = "";
+  if (statusEl) {
+    statusEl.textContent = "Файл не загружен";
+    statusEl.style.color = "var(--ink-muted)";
+  }
+  if (card) {
+    card.innerHTML = `
+      <div style="padding:24px 12px;text-align:center;color:var(--ink-muted);">
+        <div style="font-size:14px;font-weight:700;color:var(--ink);margin-bottom:6px;">Ожидание JSON-файла</div>
+        <div style="font-size:12.5px;line-height:1.5;max-width:340px;margin:0 auto;">
+          Выберите свой <code>.json</code> из Google Colab / пайплайна или вставьте JSON в поле слева — после этого здесь появятся метрики и ниже построится итоговый отчёт.
+        </div>
+      </div>
+    `;
+  }
 }
 
 function handleJsonUpload(ev) {
@@ -750,9 +747,11 @@ function analyzeCustomJsonText(scrollToReport = true, sourceName = "Пользо
     `;
 
     if (document.getElementById("analyzer-live")?.style.display !== "none") {
+      const panel = document.getElementById("llm-report-panel");
+      if (panel) panel.style.display = "block";
       generateLLMReport();
       if (scrollToReport) {
-        document.getElementById("llm-report-panel")?.scrollIntoView({ behavior: "smooth" });
+        panel?.scrollIntoView({ behavior: "smooth" });
       }
     }
   } catch (e) {
