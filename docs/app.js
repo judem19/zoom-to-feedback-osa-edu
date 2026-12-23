@@ -266,37 +266,53 @@ async function initApp() {
   bindNavTabs();
   renderResearchGallery();
 
-  // Immediately populate from embedded bundle so UI & reports have real data at t = 0ms
+  const renderAllViews = () => {
+    renderInspectorList();
+    selectDefense(STATE.selectedDefenseId);
+    initPipelineTab();
+    renderCohortCharts();
+    renderCohortTable();
+    renderCriteriaTab();
+    initJsonUploader();
+  };
+
+  // Immediately populate & render from embedded bundle at t = 0ms (zero blank states!)
   if (window.OSA_EMBEDDED_DATA) {
     STATE.dataset = window.OSA_EMBEDDED_DATA;
     STATE.criteriaConfig = window.OSA_EMBEDDED_CRITERIA || null;
+    renderAllViews();
   }
 
-  try {
-    const resp = await fetch("api/data");
-    if (!resp.ok) throw new Error("API unavailable");
-    const payload = await resp.json();
-    STATE.dataset = payload.dataset;
-    STATE.criteriaConfig = payload.criteria_config;
-    STATE.thresholds = payload.default_thresholds || STATE.thresholds;
-    STATE.apiOnline = true;
-    setBackendBadge(true, "Python API · Live");
-  } catch (err) {
-    if (!STATE.dataset) {
-      const resp = await fetch("data/defenses_data.json");
-      STATE.dataset = await resp.json();
-    }
+  const host = window.location.hostname || "";
+  const isStaticHost =
+    window.location.protocol === "file:" ||
+    host.endsWith("github.io") ||
+    host.endsWith("netlify.app");
+
+  if (isStaticHost && STATE.dataset) {
     STATE.apiOnline = false;
     setBackendBadge(false, "Демо-режим (23 защиты)");
+  } else {
+    try {
+      const resp = await fetch("api/data");
+      if (!resp.ok) throw new Error("API unavailable");
+      const payload = await resp.json();
+      STATE.dataset = payload.dataset;
+      STATE.criteriaConfig = payload.criteria_config;
+      STATE.thresholds = payload.default_thresholds || STATE.thresholds;
+      STATE.apiOnline = true;
+      setBackendBadge(true, "Python API · Live");
+      renderAllViews();
+    } catch (err) {
+      if (!STATE.dataset) {
+        const resp = await fetch("data/defenses_data.json");
+        STATE.dataset = await resp.json();
+        renderAllViews();
+      }
+      STATE.apiOnline = false;
+      setBackendBadge(false, "Демо-режим (23 защиты)");
+    }
   }
-
-  renderInspectorList();
-  selectDefense(STATE.selectedDefenseId);
-  initPipelineTab();
-  renderCohortCharts();
-  renderCohortTable();
-  renderCriteriaTab();
-  initJsonUploader();
 
   const hashView = (window.location.hash || "").replace("#", "");
   if (hashView && document.getElementById(`view-${hashView}`)) {

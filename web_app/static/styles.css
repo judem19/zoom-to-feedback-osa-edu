@@ -72,12 +72,12 @@ code {
 .topbar-inner {
   max-width: 1240px;
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0 20px;
   height: 52px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 16px;
 }
 
 .brand {
@@ -123,9 +123,9 @@ code {
   background: transparent;
   color: var(--ink-muted);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
-  padding: 0 12px;
+  padding: 0 10px;
   cursor: pointer;
   transition: color 0.12s, border-color 0.12s;
   white-space: nowrap;
@@ -1147,11 +1147,34 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-fam
   color: var(--ink-muted);
 }
 
+@media (max-width: 1120px) {
+  .brand-sub { display: none; }
+  .topbar-inner {
+    height: auto;
+    padding: 8px 16px 0;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .nav-tabs {
+    order: 3;
+    width: calc(100% + 32px);
+    margin: 2px -16px 0;
+    padding: 0 12px;
+    height: 40px;
+    border-top: 1px solid var(--border);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 2px;
+  }
+  .nav-tabs::-webkit-scrollbar { display: none; }
+  .nav-tab { flex-shrink: 0; }
+}
+
 @media (max-width: 1020px) {
   .kpi-strip { grid-template-columns: repeat(2, 1fr); }
   .grid-sidebar, .grid-2, .grid-3, .grid-4, .tier-stack { grid-template-columns: 1fr; }
   .metric-grid { grid-template-columns: repeat(2, 1fr); }
-  .brand-sub { display: none; }
   .pipe-dag { grid-template-columns: 1fr; gap: 8px; padding: 12px; }
   .pipe-arrow { transform: rotate(90deg); line-height: 1; }
   .pipe-inspector { grid-template-columns: 1fr; }
