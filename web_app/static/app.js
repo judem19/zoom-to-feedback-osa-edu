@@ -51,7 +51,7 @@ const PIPELINE_STAGES = {
   vad: {
     tag: "Аудио-ветка · Этап 1",
     title: "Извлечение звука, Silero-VAD и техфильтр",
-    runtime: "~4 с на GPU T4 · RTF 0.039",
+    runtime: "~4 с · RTF 0.039",
     stack: "ffmpeg 16 кГц mono · Silero-VAD (порог 0.50) · SNR / RMS",
     summary: "Из видео извлекается чистая 16 кГц моно-дорожка. Silero-VAD размечает речевые сегменты и длинные паузы ≥ 1.5 с, а техфильтр проверяет качество микрофона и фоновый шум.",
     input: "Сырая аудиодорожка из MP4.",
@@ -66,7 +66,7 @@ const PIPELINE_STAGES = {
   asr: {
     tag: "Аудио-ветка · Этап 2",
     title: "Распознавание речи (ASR) и просодика голоса",
-    runtime: "~52 с на GPU T4 · RTF 0.044",
+    runtime: "~52 с · RTF 0.044",
     stack: "faster-whisper large-v3-turbo · librosa.pyin · RU/EN словарь филлеров",
     summary: "Транскрибирует доклад и Q&A с таймкодами фраз, извлекает чистый темп речи (WPM), долю слов-паразитов и разброс интонации голоса (стандартное отклонение частоты основного тона в полутонах).",
     input: "16 кГц WAV + словарь ML-терминов со слайдов в initial_prompt.",
@@ -83,7 +83,7 @@ const PIPELINE_STAGES = {
   diar: {
     tag: "Аудио-ветка · Этап 3",
     title: "Диаризация Q&A: студент vs комиссия",
-    runtime: "~5 с на GPU T4 · 0.73 ГБ VRAM",
+    runtime: "~5 с · 0.73 ГБ VRAM",
     stack: "SpeechBrain ECAPA-TDNN · 45-секундный голосовой якорь",
     summary: "Из основной части доклада берётся 45-секундный голосовой «якорь» студента. В сессии Q&A эмбеддинги голоса сравниваются с якорем, чтобы отделить ответы студента от вопросов комиссии.",
     input: "Аудио доклада (якорь студента) + реплики сессии Q&A.",
@@ -168,64 +168,28 @@ const PIPELINE_STAGES = {
   },
 };
 
-const RESEARCH_PLOTS = {
-  audio: [
-    {
-      src: "plots/01_audio_correlations.png",
-      title: "Связь авто-метрик со слепой ручной оценкой (N = 23)",
-      desc: "Темп речи (r = +0.59**, p = 0.0029), темп студента в Q&A (r = +0.68**) и частота пауз (r = -0.42*) статистически значимо согласуются с экспертной разметкой.",
-    },
-    {
-      src: "plots/02_thresholds_before_after.png",
-      title: "Калибровка порогов: F1 ДО и ПОСЛЕ (ROC-AUC + Youden's J)",
-      desc: "Старые англоязычные пороги на 3 метриках давали F1 = 0.00. После калибровки на 23 русских защитах F1 вырос до 0.57–0.70 (ROC-AUC до 0.93).",
-    },
-    {
-      src: "plots/03_models_benchmark.png",
-      title: "Бенчмарк ASR (6 моделей) и диаризации Q&A (GPU T4)",
-      desc: "faster-whisper large-v3-turbo дал лучший баланс (4.2× быстрее, 0 галлюцинаций, макс. филлеров). SpeechBrain ECAPA-TDNN в 18.5× быстрее pyannote (0.73 ГБ VRAM).",
-    },
-    {
-      src: "plots/10_time_allocation.png",
-      title: "Структура времени презентации по 23 защитам",
-      desc: "В среднем 38.0% времени уходит на результаты и 31.2% на метод, но лишь 4.7% на обзор аналогов/SOTA — поэтому сравнение с аналогами вынесено в отдельный пункт критериев.",
-    },
-  ],
-  slides: [
-    {
-      src: "plots/04_slide_timeline_example.png",
-      title: "Пример таймлайна переключений и возвратов на Q&A",
-      desc: "Защита summer_nir_15: ровная «лесенка» 13 слайдов в основной части (синие) и точная фиксация возвратов к слайдам 3, 2, 7, 10, 9, 4, 5 во время вопросов комиссии (фиолетовые).",
-    },
-    {
-      src: "plots/05_ssim_sensitivity.png",
-      title: "Проверка устойчивости порога SSIM (0.86 → 0.98)",
-      desc: "На 3 защитах из разных дней порог 0.92 лежит на устойчивом плато без ложных дроблений и пропусков (16, 23 и 13 слайдов).",
-    },
-  ],
-  rouge: [
-    {
-      src: "plots/12_rouge_bars_simple.png",
-      title: "Чтение со слайдов по 23 защитам (средний ROUGE-L F1)",
-      desc: "Медиана ROUGE-L F1 = 0.113. Три защиты (#13, #02, #09) резко выбиваются выше порога 0.200 (0.22–0.28 в среднем, до 0.89 на отдельных слайдах).",
-    },
-    {
-      src: "plots/09_four_delivery_profiles.png",
-      title: "4 профиля подачи: монотонность голоса vs чтение со слайдов",
-      desc: "Объединение интонации < 1.80 пт и ROUGE-L делит 23 защиты на 4 группы: 9 свободная речь, 8 с конспекта, 4 со слайда живым голосом (#02, #13, #16, #18), 2 оба сигнала (#09, #07).",
-    },
-    {
-      src: "plots/08_cross_modal_heatmap.png",
-      title: "Кросс-модальная тепловая карта корреляций (Спирмен, N = 23)",
-      desc: "Ключевые связи: все ROUGE-метрики отрицательно связаны с филлерами (r = −0.42..−0.50, p < 0.05), а плотные слайды положительно связаны с Q&A уверенностью (r = +0.39).",
-    },
-    {
-      src: "plots/11_qa_hot_slides.png",
-      title: "Возвраты к слайдам на вопросах и плотные слайды",
-      desc: "Комиссия чаще всего возвращает к слайдам «Результаты» (56 визитов) и «Метод» (39). К плотным слайдам возвращаются чаще (36.5% vs 29.0%) — штрафовать за них нельзя.",
-    },
-  ],
-};
+const RESEARCH_PLOTS = [
+  {
+    src: "plots/01_audio_correlations.png",
+    title: "Связь аудио-метрик со слепой ручной оценкой",
+    desc: "Сильнее всего с оценкой совпадает темп речи (r = +0.56 в докладе, +0.75 на вопросах).",
+  },
+  {
+    src: "plots/02_thresholds_before_after.png",
+    title: "Калибровка порогов: F1 до и после",
+    desc: "Старые англоязычные пороги на 3 метриках давали F1 = 0.00; после калибровки — 0.57–0.70.",
+  },
+  {
+    src: "plots/09_four_delivery_profiles.png",
+    title: "4 профиля речи: голос и чтение со слайда (ROUGE-L)",
+    desc: "Голос ловит чтение с конспекта (8), ROUGE-L — чтение со слайда живым голосом (4), оба сигнала — 2.",
+  },
+  {
+    src: "plots/11_qa_hot_slides.png",
+    title: "Возвраты к слайдам на вопросах и плотные слайды",
+    desc: "На вопросах чаще возвращаются к Результатам (56) и Методу (39); к плотным слайдам — чаще обычных (36.5% vs 29%).",
+  },
+];
 
 const RUBRIC_LABELS = {
   relevance_confirmed_problem: "Актуальность и подтверждённая проблема (Вход)",
@@ -245,10 +209,10 @@ async function initApp() {
   const renderAllViews = () => {
     renderInspectorList();
     selectDefense(STATE.selectedDefenseId);
-    initPipelineTab();
-    renderCohortCharts();
-    renderCohortTable();
-    renderCriteriaTab();
+    if (document.getElementById("pipe-defense-select")) initPipelineTab();
+    if (document.getElementById("svg-quadrant")) renderCohortCharts();
+    if (document.getElementById("cohort-tbody")) renderCohortTable();
+    if (document.getElementById("blockers-grid")) renderCriteriaTab();
     initJsonUploader();
   };
 
@@ -401,13 +365,10 @@ function renderPipelineInspector() {
 
     <div class="pipe-insp-right">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span class="report-eyebrow">Реальный выход этапа</span>
+        <span style="font-size:12px;font-weight:600;color:var(--ink);">Выход этапа</span>
         <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--ink-muted);">Защита #${(d.defense_id || "13").slice(-2)}</span>
       </div>
       <pre class="code-block" style="max-height:310px;">${escapeHtml(JSON.stringify(sampleObj, null, 2))}</pre>
-      <div style="font-size:12px;color:var(--ink-muted);line-height:1.45;">
-        Показаны реальные значения выбранной защиты из выборки 23 защит НИР ИТМО. Переключайте защиту в списке выше или переходите по этапам схемы.
-      </div>
     </div>
   `;
 }
@@ -462,48 +423,40 @@ function selectDefense(defenseId) {
   renderInspectorList();
   const d = STATE.dataset.defenses.find((x) => x.defense_id === defenseId);
   if (!d) return;
+  const studentLabel = (d.student_name || "").replace(/_/g, " ").trim();
   const srcBadge = document.getElementById("report-source-badge");
-  if (srcBadge) srcBadge.textContent = `Источник: Защита ${d.defense_id}`;
+  if (srcBadge) srcBadge.textContent = `Отчёт · Защита #${d.defense_id.slice(-2)}${studentLabel ? ` · ${studentLabel}` : ""}`;
 
   const sig = d.evaluated_signals || computeFallbackSignals(d);
   const detail = document.getElementById("inspector-detail");
 
-  const gauge = (label, val, unit, pct, color = "var(--indigo)", hint = "") => `
+  const cell = (label, val, unit, hint = "", alert = false) => `
     <div class="metric-box">
       <div class="metric-box-label">${label}</div>
-      <div class="metric-box-val">${val} <span style="font-size:12px;font-weight:600;color:var(--ink-muted);">${unit}</span></div>
-      <div class="metric-bar"><div class="metric-bar-fill" style="width:${Math.max(4, Math.min(100, pct))}%;background:${color};"></div></div>
-      ${hint ? `<div style="font-size:11px;color:var(--ink-muted);margin-top:4px;">${hint}</div>` : ""}
+      <div class="metric-box-val" style="${alert ? "color:var(--aist-red-dark);" : ""}">${val}${unit ? ` <span class="metric-box-unit">${unit}</span>` : ""}</div>
+      ${hint ? `<div class="metric-box-hint">${hint}</div>` : ""}
     </div>
   `;
-
-  const rlPct = ((d.avg_rougeL_f1 || 0) / 0.30) * 100;
-  const rlColor = (d.avg_rougeL_f1 || 0) >= 0.20 ? "var(--aist-red)" : (d.avg_rougeL_f1 || 0) >= 0.137 ? "var(--amber)" : "var(--teal)";
-  const pitchPct = ((d.pitch_std_st || 0) / 2.8) * 100;
-  const pitchColor = (d.pitch_std_st || 0) < 1.80 ? "var(--plum)" : "var(--teal)";
 
   detail.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:14px;">
       <div>
-        <div style="font-family:var(--font-mono);font-size:12.5px;color:var(--ink-muted);">Защита #${d.defense_id.slice(-2)} · ${(d.lang || "ru").toUpperCase()} · Доклад ${fmt(d.pres_min, 1)} мин · ${d.aligned_phrases} фраз</div>
-        <h3 style="margin:3px 0 6px;font-size:21px;">${(d.student_name || "").replace(/_/g, " ")}</h3>
+        <div style="font-family:var(--font-mono);font-size:12px;color:var(--ink-muted);">Защита #${d.defense_id.slice(-2)} · ${(d.lang || "ru").toUpperCase()} · ${fmt(d.pres_min, 1)} мин · ${d.aligned_phrases} фраз</div>
+        <h3 style="margin:3px 0 6px;font-size:20px;">${studentLabel || d.defense_id}</h3>
         ${profileBadgeHtml(d.reading_profile, d.reading_profile_ru)}
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-accent btn-sm" onclick="document.getElementById('llm-report-panel').scrollIntoView({behavior:'smooth'})">К отчёту ↓</button>
-        <button class="btn btn-secondary btn-sm" onclick="downloadDefenseDossier('${d.defense_id}')">JSON</button>
-      </div>
+      <button class="btn btn-sm" onclick="downloadDefenseDossier('${d.defense_id}')">Скачать JSON</button>
     </div>
 
     <div class="metric-grid">
-      ${gauge("ROUGE-L F1 (текст. слайды)", fmt(d.avg_rougeL_f1, 3), `(max ${fmt(d.max_rougeL_f1, 2)})`, rlPct, rlColor, "Порог тревоги ≥ 0.200")}
-      ${gauge("Выразительность (Pitch std)", fmt(d.pitch_std_st, 2), "st", pitchPct, pitchColor, "Монотонность < 1.80 st")}
-      ${gauge("Темп доклада / Q&A", `${fmt(d.speech_wpm, 0)} / ${fmt(d.qa_student_wpm, 0)}`, "WPM", ((d.speech_wpm || 0) / 150) * 100, "var(--indigo)", "Норма 93.5–115.8 WPM")}
-      ${gauge("Слова-паразиты", fmt(d.fillers_pct, 2), "%", ((d.fillers_pct || 0) / 3.5) * 100, (d.fillers_pct || 0) > 1.59 ? "var(--amber)" : "var(--teal)", "Мягкий порог > 1.59%")}
-      ${gauge("Паузы ≥ 1.5 с", fmt(d.pauses_per_min, 2), "/мин", ((d.pauses_per_min || 0) / 2.5) * 100, (d.pauses_per_min || 0) > 0.97 ? "var(--amber)" : "var(--teal)", "Мягкий порог > 0.97/м")}
-      ${gauge("Слайды и возвраты Q&A", `${d.unique_slides} / ${d.revisits}`, "шт.", ((d.sec_per_slide || 30) / 80) * 100, "var(--plum)", `Среднее ${fmt(d.sec_per_slide, 1)} с/слайд`)}
-      ${gauge("Доля студента в Q&A", fmt(d.qa_student_share_pct, 1), "%", d.qa_student_share_pct || 0, "var(--indigo)", `Задержка ответа ${fmt(d.qa_answer_latency_sec, 1)} с`)}
-      ${gauge("Качество звука (SNR)", fmt(d.snr_db, 1), "дБ", Math.min(100, (d.snr_db || 0)), "var(--teal)", `Чёрный экран: ${fmt(d.black_sec, 0)} с`)}
+      ${cell("ROUGE-L (слайды)", fmt(d.avg_rougeL_f1, 3), `(max ${fmt(d.max_rougeL_f1, 2)})`, "порог ≥ 0.200", (d.avg_rougeL_f1 || 0) >= 0.20)}
+      ${cell("Интонация (Pitch)", fmt(d.pitch_std_st, 2), "пт", "монотонность < 1.80", (d.pitch_std_st || 0) < 1.80)}
+      ${cell("Темп доклада / Q&A", `${fmt(d.speech_wpm, 0)} / ${fmt(d.qa_student_wpm, 0)}`, "WPM", "норма 94–116")}
+      ${cell("Слова-паразиты", fmt(d.fillers_pct, 2), "%", "совет > 1.59%")}
+      ${cell("Паузы ≥ 1.5 с", fmt(d.pauses_per_min, 2), "/мин", "совет > 0.97")}
+      ${cell("Слайды / возвраты", `${d.unique_slides} / ${d.revisits}`, "шт.", `${fmt(d.sec_per_slide, 0)} с/слайд`)}
+      ${cell("Доля студента в Q&A", fmt(d.qa_student_share_pct, 1), "%", `пауза ответа ${fmt(d.qa_answer_latency_sec, 1)} с`)}
+      ${cell("Звук (SNR)", fmt(d.snr_db, 1), "дБ", `чёрный экран ${fmt(d.black_sec, 0)} с`, (d.snr_db || 40) < 10 || (d.black_sec || 0) > 30)}
     </div>
 
     ${renderTierStackHtml(sig)}
@@ -514,27 +467,27 @@ function selectDefense(defenseId) {
 function renderTierStackHtml(sig) {
   const renderList = (items, emptyText) => {
     if (!items || !items.length) {
-      return `<div class="signal-item" style="color:var(--ink-secondary);">${emptyText}</div>`;
+      return `<div class="signal-empty">${emptyText}</div>`;
     }
     return `<ul class="signal-list">${items
       .map(
-        (it) => `<li class="signal-item"><strong>${SIGNAL_TITLES_RU[it.code] || it.code}</strong>${escapeHtml(formatSignalMessageRu(it))}${it.recommendation ? `<div style="margin-top:4px;color:var(--indigo);font-style:italic;">→ ${escapeHtml(it.recommendation)}</div>` : ""}</li>`
+        (it) => `<li class="signal-item"><strong>${SIGNAL_TITLES_RU[it.code] || it.code}</strong><span>${escapeHtml(formatSignalMessageRu(it))}</span></li>`
       )
       .join("")}</ul>`;
   };
 
   return `
     <div class="tier-stack">
-      <div class="tier-box tech">
-        <h4><span>Техфильтр</span><span class="badge badge-neutral">${sig.tech_filter.length}</span></h4>
+      <div class="tier-box tech ${sig.tech_filter.length ? "has-items" : ""}">
+        <h4><span>Техфильтр</span>${sig.tech_filter.length ? `<span class="badge badge-danger">${sig.tech_filter.length}</span>` : ""}</h4>
         ${renderList(sig.tech_filter, "Звук и экран в норме")}
       </div>
-      <div class="tier-box core">
-        <h4><span>Основные сигналы</span><span class="badge ${sig.core_signals.length ? "badge-danger" : "badge-ok"}">${sig.core_signals.length}</span></h4>
+      <div class="tier-box core ${sig.core_signals.length ? "has-items" : ""}">
+        <h4><span>Основные критерии</span>${sig.core_signals.length ? `<span class="badge badge-danger">${sig.core_signals.length}</span>` : ""}</h4>
         ${renderList(sig.core_signals, "Замечаний нет")}
       </div>
-      <div class="tier-box soft">
-        <h4><span>Мягкие советы</span><span class="badge badge-indigo">${sig.soft_tips.length}</span></h4>
+      <div class="tier-box soft ${sig.soft_tips.length ? "has-items" : ""}">
+        <h4><span>Мягкие советы</span>${sig.soft_tips.length ? `<span class="badge">${sig.soft_tips.length}</span>` : ""}</h4>
         ${renderList(sig.soft_tips, "Замечаний нет")}
       </div>
     </div>
@@ -915,26 +868,21 @@ function renderCohortTable() {
 
 // View 4: Research Plots Gallery + Lightbox
 function renderResearchGallery() {
-  const renderGroup = (elId, items) => {
-    document.getElementById(elId).innerHTML = items
-      .map(
-        (it) => `
-        <article class="plot-card">
-          <div class="plot-img-wrap" onclick="openLightbox('${it.src}', '${escapeAttr(it.title)}', '${escapeAttr(it.desc)}')">
-            <img src="${it.src}" alt="${escapeAttr(it.title)}" loading="lazy" />
-          </div>
-          <div class="plot-body">
-            <h3>${it.title}</h3>
-            <p>${it.desc}</p>
-          </div>
-        </article>
-      `
-      )
-      .join("");
-  };
-  renderGroup("gallery-audio", RESEARCH_PLOTS.audio);
-  renderGroup("gallery-slides", RESEARCH_PLOTS.slides);
-  renderGroup("gallery-rouge", RESEARCH_PLOTS.rouge);
+  const target = document.getElementById("gallery-main");
+  if (!target) return;
+  target.innerHTML = RESEARCH_PLOTS.map(
+    (it) => `
+      <article class="plot-card">
+        <div class="plot-img-wrap" onclick="openLightbox('${it.src}', '${escapeAttr(it.title)}', '${escapeAttr(it.desc)}')">
+          <img src="${it.src}" alt="${escapeAttr(it.title)}" loading="lazy" />
+        </div>
+        <div class="plot-body">
+          <h3>${it.title}</h3>
+          <p>${it.desc}</p>
+        </div>
+      </article>
+    `
+  ).join("");
 }
 
 function openLightbox(src, title, desc) {
@@ -1367,114 +1315,81 @@ function renderStructuredReport(r, defenseSrc) {
   if (!out) return;
   out.style.display = "block";
 
-  const critRu = { critical: "Критично", warning: "Внимание", ok: "Норма" }[r.overall_criticality] || "Внимание";
-  const itemCritRu = { high: "Высокая", medium: "Средняя", low: "Низкая", ok: "Норма" };
-  const modeLabel = r.meta?.mode === "llm_live" ? `LLM (${r.meta.model})` : "Калиброванный расчёт";
-
-  const d = defenseSrc || {};
-  const f = r._facts || {
-    wpm: d.speech_wpm,
-    pitch: d.pitch_std_st,
-    rl: d.avg_rougeL_f1,
-    qaWpm: d.qa_student_wpm,
-    qaLat: d.qa_answer_latency_sec ?? d.avg_answer_latency_sec,
-  };
-
-  const dotsHtml = (score) => {
-    const s = Number(score) || 0;
-    const cls = s <= 1 ? "warn" : "on";
-    return `<span class="score-dots">${[1, 2, 3].map((i) => `<span class="score-dot ${i <= s ? cls : ""}"></span>`).join("")}</span><strong>${s} / 3</strong>`;
-  };
+  const critRu = { critical: "Нужна доработка", warning: "Есть замечания", ok: "Норма" }[r.overall_criticality] || "Есть замечания";
+  const modeLabel = r.meta?.mode === "llm_live" ? `LLM (${r.meta.model})` : "офлайн-расчёт";
 
   const critRows = (r.criteria_assessment || []).map((row) => `
     <tr>
       <td><strong>${escapeHtml(row.criterion)}</strong></td>
-      <td class="num">${dotsHtml(row.score_0_3)}</td>
-      <td class="crit-col" style="white-space:nowrap;">${escapeHtml(itemCritRu[row.criticality] || row.criticality)}</td>
+      <td class="num"><strong>${escapeHtml(row.score_0_3)} / 3</strong></td>
       <td style="font-size:12.5px;color:var(--ink-secondary);">${escapeHtml(row.evidence)}</td>
     </tr>`).join("");
 
   const recHtml = (r.recommendations || []).map((rec) => `
     <div class="rep-rec ${rec.criticality === "high" ? "high" : ""}">
-      <div class="rep-rec-head">
-        <span class="rep-rec-title">${rec.priority}. ${escapeHtml(SIGNAL_TITLES_RU[rec.area] || rec.area)}</span>
-        <span class="badge ${rec.criticality === "high" ? "badge-danger" : ""}">${escapeHtml(itemCritRu[rec.criticality] || rec.criticality)} критичность</span>
-      </div>
+      <div class="rep-rec-title">${escapeHtml(SIGNAL_TITLES_RU[rec.area] || rec.area)}</div>
       <div class="rep-rec-issue">${escapeHtml(rec.issue)}</div>
-      <div class="rep-rec-action"><strong>Что сделать:</strong> ${escapeHtml(rec.action)}</div>
+      <div class="rep-rec-action">${escapeHtml(rec.action)}</div>
     </div>`).join("");
 
   const softHtml = (r.soft_tips || []).length
     ? `<div class="rep-soft-box">
-        <div class="rep-section-title" style="margin-bottom:6px;">Мягкие советы (на оценку не влияют)</div>
-        <ul style="margin:0;padding-left:18px;font-size:12.5px;color:var(--ink-secondary);line-height:1.5;">
+        <div class="rep-sublabel">Мягкие советы (на оценку не влияют)</div>
+        <ul style="margin:0;padding-left:18px;font-size:12.5px;color:var(--ink-secondary);line-height:1.55;">
           ${(r.soft_tips || []).map((s) => `<li><strong>${escapeHtml(SIGNAL_TITLES_RU[s.area] || s.area)}:</strong> ${escapeHtml(s.tip)}</li>`).join("")}
         </ul>
       </div>`
     : "";
 
-  const techLine = (r.tech_filter || []).map((t) =>
-    `<span class="badge ${t.status === "critical" ? "badge-danger" : "badge-ok"}">${t.status === "critical" ? "Техпроблема" : "Запись ОК"}</span> <span>${escapeHtml(t.detail || t.label)}</span>`
-  ).join(" · ");
+  const techIssues = (r.tech_filter || []).filter((t) => t.status === "critical");
+  const techWarning = techIssues.length
+    ? `<div class="rep-tech-strip" style="margin-bottom:14px;">
+        <span class="badge badge-danger">Техпроблема записи</span>
+        <span>${techIssues.map((t) => escapeHtml(t.detail || t.label)).join(" · ")}</span>
+      </div>`
+    : "";
 
   const qHtml = (r.likely_committee_questions || []).map((q, i) => `
     <li class="rep-q-item">
       <span class="rep-q-num">${i + 1}.</span>
-      <div>
-        <div class="rep-q-text">«${escapeHtml(q.question)}»</div>
-        <div class="rep-q-meta">${escapeHtml(q.target_area)} · ${escapeHtml(q.why_asked)}</div>
-      </div>
+      <div class="rep-q-text">${escapeHtml(q.question)}</div>
     </li>`).join("");
 
   const errNote = r.meta?.llm_error
-    ? `<div style="margin-bottom:12px;padding:8px 12px;background:#fef2f2;border:1px solid #fecaca;font-size:12.5px;color:#b91c1c;">LLM API вернул ошибку (${escapeHtml(r.meta.llm_error)}) — показан калиброванный отчёт.</div>`
+    ? `<div style="margin-bottom:12px;padding:8px 12px;background:#fef2f2;border:1px solid #fecaca;font-size:12.5px;color:#b91c1c;">LLM API недоступен (${escapeHtml(r.meta.llm_error)}) — показан офлайн-отчёт.</div>`
     : "";
 
   out.innerHTML = `
     ${errNote}
-    <div class="rep-summary-bar">
-      <div class="rep-score-box">
+    ${techWarning}
+    <div class="rep-verdict-row">
+      <div class="rep-verdict-text ${r.overall_criticality === "ok" ? "ok" : ""}">
+        ${escapeHtml(r.overall_verdict)}
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
         <span class="rep-crit-pill ${r.overall_criticality}">${critRu}</span>
-        <div class="rep-score-num">${escapeHtml(r.readiness_score_0_10)}<span> / 10</span></div>
-        <div style="font-size:11.5px;color:var(--ink-muted);">Готовность · ${escapeHtml(modeLabel)}</div>
+        <span style="font-size:11.5px;color:var(--ink-muted);">${escapeHtml(modeLabel)}</span>
       </div>
-
-      <div class="rep-verdict-box">
-        <div class="rep-verdict-text ${r.overall_criticality === "ok" ? "ok" : ""}">
-          <strong>Вердикт:</strong> ${escapeHtml(r.overall_verdict)}
-        </div>
-        <div class="rep-mini-facts">
-          <div class="rep-mini-fact"><span>Темп речи</span><strong>${fmt(f.wpm, 0)} WPM</strong></div>
-          <div class="rep-mini-fact"><span>Интонация</span><strong>${fmt(f.pitch, 2)} пт</strong></div>
-          <div class="rep-mini-fact"><span>Чтение ROUGE-L</span><strong>${fmt(f.rl, 3)}</strong></div>
-          <div class="rep-mini-fact"><span>Q&amp;A темп / пауза</span><strong>${f.qaWpm ? fmt(f.qaWpm, 0) + " WPM" : fmt(f.qaLat, 1) + " с"}</strong></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="rep-tech-strip">
-      <strong style="font-size:11.5px;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-muted);">Техфильтр:</strong>
-      ${techLine}
     </div>
 
     <div class="rep-section">
-      <div class="rep-section-title"><span>1. Оценка по критериям ИТМО (шкала 0–3)</span><span>Трек: ${escapeHtml(r.track)}</span></div>
+      <div class="rep-section-title"><span>Критерии</span><span>Трек: ${escapeHtml(r.track)}</span></div>
       <div class="table-wrap">
         <table class="rep-crit-table">
-          <thead><tr><th>Критерий</th><th class="num">Балл</th><th>Критичность</th><th>Обоснование</th></tr></thead>
+          <thead><tr><th>Критерий</th><th class="num">Оценка</th><th>Пояснение</th></tr></thead>
           <tbody>${critRows}</tbody>
         </table>
       </div>
     </div>
 
     <div class="rep-section">
-      <div class="rep-section-title"><span>2. Рекомендации по приоритету</span></div>
+      <div class="rep-section-title"><span>Что поправить</span></div>
       <div class="rep-rec-list">${recHtml}</div>
       ${softHtml}
     </div>
 
     <div class="rep-section">
-      <div class="rep-section-title"><span>3. Вероятные вопросы комиссии на Q&amp;A</span></div>
+      <div class="rep-section-title"><span>Возможные вопросы комиссии</span></div>
       <ol class="rep-q-list">${qHtml}</ol>
     </div>
   `;
