@@ -557,15 +557,15 @@ function renderTierStackHtml(sig) {
     <div class="tier-stack">
       <div class="tier-box tech">
         <h4><span>Техфильтр</span><span class="badge badge-neutral">${sig.tech_filter.length}</span></h4>
-        ${renderList(sig.tech_filter, "Запись и экран в норме")}
+        ${renderList(sig.tech_filter, "Звук и экран в норме")}
       </div>
       <div class="tier-box core">
         <h4><span>Основные сигналы</span><span class="badge ${sig.core_signals.length ? "badge-danger" : "badge-ok"}">${sig.core_signals.length}</span></h4>
-        ${renderList(sig.core_signals, "Критических флагов нет")}
+        ${renderList(sig.core_signals, "Замечаний нет")}
       </div>
       <div class="tier-box soft">
         <h4><span>Мягкие советы</span><span class="badge badge-indigo">${sig.soft_tips.length}</span></h4>
-        ${renderList(sig.soft_tips, "Подача речи в зоне комфорта")}
+        ${renderList(sig.soft_tips, "Замечаний нет")}
       </div>
     </div>
   `;
@@ -1428,7 +1428,7 @@ function clientGenerateStructuredReport(d, track) {
     affects_grade: true,
   }));
   if (!recs.length) {
-    recs.push({ priority: 1, criticality: "low", area: "Общая готовность", issue: "Критичных отклонений по речи, голосу и слайдам не выявлено.", action: "Сделать один финальный прогон с таймером и подготовить ответы по результатам и методу.", affects_grade: false });
+    recs.push({ priority: 1, criticality: "low", area: "Готовность", issue: "По речи, голосу и слайдам замечаний нет.", action: "Сделать финальный прогон с таймером и повторить ответы по методу и результатам.", affects_grade: false });
   }
 
   const softTips = soft.map((s) => ({
@@ -1453,10 +1453,10 @@ function clientGenerateStructuredReport(d, track) {
   ];
 
   const verdict = crit === "ok"
-    ? `${prettyId}: критичных проблем по звуку, темпу и самостоятельности подачи не выявлено — можно фокусироваться на содержательных вопросах Q&A.`
+    ? `${prettyId}: по звуку, темпу и чтению замечаний нет.`
     : crit === "warning"
-    ? `${prettyId}: защита в целом готова, но зафиксирован сигнал риска — ${recs[0].area}. Точечная правка по приоритету ниже заметно усилит выступление.`
-    : `${prettyId}: выявлены критичные сигналы (${tech.length} техфильтр, ${core.length} основные критерии). Рекомендуется доработать пункты высокой критичности до защиты.`;
+    ? `${prettyId}: есть риск (${recs[0].area}). Стоит поправить пункт ниже до защиты.`
+    : `${prettyId}: есть критичные сигналы (техфильтр: ${tech.length}, основные: ${core.length}). Нужна правка до защиты.`;
 
   const report = {
     defense_id: did,

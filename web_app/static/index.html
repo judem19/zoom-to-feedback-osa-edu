@@ -38,8 +38,8 @@
     <section id="view-analyzer" class="view active">
       <div class="section-head">
         <div>
-          <h1 class="section-title">Анализатор защиты и отчёт LLM</h1>
-          <p class="section-desc">Разбор 23 реальных защит НИР, расчёт метрик речи/ROUGE и генерация структурированного отчёта по трекам ИТМО</p>
+          <h1 class="section-title">Анализатор и отчёт</h1>
+          <p class="section-desc">23 защиты НИР, метрики речи и слайдов, отчёт по критериям 10–12</p>
         </div>
         <div class="segmented">
           <button class="seg-btn active" id="mode-btn-inspector" onclick="switchAnalyzerMode('inspector')">23 защиты НИР</button>
@@ -147,8 +147,8 @@
     <section id="view-pipeline" class="view">
       <div class="section-head">
         <div>
-          <h1 class="section-title">Пайплайн обработки защиты</h1>
-          <p class="section-desc">Полный маршрут от записи Zoom до структурированного отчёта LLM — нажмите на любой этап, чтобы посмотреть модели и реальный выход</p>
+          <h1 class="section-title">Пайплайн обработки</h1>
+          <p class="section-desc">От записи Zoom до отчёта — кликните на этап, чтобы увидеть вход, модели и выход</p>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <select id="pipe-defense-select" class="rep-select" onchange="renderPipelineInspector()" aria-label="Пример защиты для пайплайна"></select>
@@ -310,8 +310,8 @@
     <section id="view-cohort" class="view">
       <div class="section-head">
         <div>
-          <h1 class="section-title">Выборка: 23 летние защиты НИР</h1>
-          <p class="section-desc">4 профиля чтения, распределение ROUGE-L и таблица метрик (клик по точке или строке открывает разбор)</p>
+          <h1 class="section-title">Выборка: 23 защиты НИР</h1>
+          <p class="section-desc">4 профиля чтения, ROUGE-L и таблица метрик (клик открывает защиту)</p>
         </div>
         <div class="segmented" id="profile-filters">
           <button class="seg-btn active" data-prof="all" onclick="setProfileFilter('all')">Все (23)</button>
@@ -377,8 +377,8 @@
     <section id="view-research" class="view">
       <div class="section-head">
         <div>
-          <h1 class="section-title">Графики и бенчмарки</h1>
-          <p class="section-desc">Калибровка порогов, сравнение моделей, SSIM, ROUGE и кросс-модальный анализ (клик увеличивает график)</p>
+          <h1 class="section-title">Графики</h1>
+          <p class="section-desc">Калибровка, бенчмарк моделей, SSIM, ROUGE и связи с ручной оценкой (клик увеличивает)</p>
         </div>
       </div>
 
@@ -398,8 +398,8 @@
     <section id="view-criteria" class="view">
       <div class="section-head">
         <div>
-          <h1 class="section-title">Критерии оценки защиты НИР (10–12)</h1>
-          <p class="section-desc">3 уровня сигналов, критерии защиты НИР, правила шкалы 5A–2FX и специфика треков ФТИИ ИТМО</p>
+          <h1 class="section-title">Критерии НИР (10–12)</h1>
+          <p class="section-desc">3 уровня сигналов, правила шкалы 5A–2FX и акценты по трекам</p>
         </div>
         <button class="btn btn-primary" onclick="runUnitTests()">Запустить юнит-тесты</button>
       </div>
@@ -456,16 +456,14 @@
         </div>
       </div>
 
-      <div style="max-width:860px;margin-bottom:24px;font-size:14.5px;line-height:1.65;color:var(--ink-secondary);">
+      <div style="max-width:820px;margin-bottom:24px;font-size:14.5px;line-height:1.65;color:var(--ink-secondary);">
         <p style="margin:0 0 10px;">
-          <strong>Zoom-to-Feedback</strong> — система автоматической проверки видеовыступлений НИР и ВКР по записям Zoom в платформе <strong>OSA.Edu</strong>.
-          Пайплайн объединяет анализ речи и видеозаписи слайдов, проверяет дословное чтение с экрана и с конспекта,
-          сопоставляет метрики с критериями AI Talent Hub ИТМО и формирует через LLM структурированный отчёт
-          с уровнем критичности, рекомендациями и вероятными вопросами комиссии.
+          <strong>Zoom-to-Feedback</strong> автоматически разбирает записи защит НИР из Zoom для платформы <strong>OSA.Edu</strong> (ФТИИ ИТМО):
+          извлекает метрики речи и Q&amp;A, привязывает речь к слайдам, проверяет чтение с экрана и с конспекта и собирает отчёт по критериям 10–12.
         </p>
         <p style="margin:0;color:var(--ink-muted);font-size:13.5px;">
-          Калибровка выполнена на 23 летних защитах НИР (~8 часов видео, RU/EN, 404 уникальных слайда, 6 832 фразы, 109 возвратов на Q&amp;A).
-          После подбора порогов под русскую речь F1 вырос с 0.00 до 0.57–0.70 (ROC-AUC до 0.93), корреляция темпа речи в Q&amp;A со слепой разметкой эксперта — r = +0.75 (p &lt; 0.01).
+          Выборка: 23 летние защиты НИР (~8 ч видео, RU/EN, 404 слайда, 6 832 фразы, 109 возвратов на Q&amp;A).
+          После калибровки F1 вырос с 0.00 до 0.57–0.70 (ROC-AUC до 0.93), связь темпа в Q&amp;A с ручной оценкой — r = +0.75 (p &lt; 0.01).
         </p>
       </div>
 
