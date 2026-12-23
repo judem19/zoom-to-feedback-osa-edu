@@ -20,7 +20,7 @@
         <button class="nav-tab" data-view="pipeline" onclick="switchView('pipeline')">Пайплайн</button>
         <button class="nav-tab" data-view="cohort" onclick="switchView('cohort')">Выборка (23)</button>
         <button class="nav-tab" data-view="research" onclick="switchView('research')">Графики</button>
-        <button class="nav-tab" data-view="criteria" onclick="switchView('criteria')">Критерии ИТМО</button>
+        <button class="nav-tab" data-view="criteria" onclick="switchView('criteria')">Критерии НИР</button>
         <button class="nav-tab" data-view="overview" onclick="switchView('overview')">О системе</button>
       </nav>
 
@@ -393,13 +393,13 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- VIEW 4: ITMO CRITERIA & TESTS                                       -->
+    <!-- VIEW 5: NIR CRITERIA 10-12 & TESTS                                  -->
     <!-- =================================================================== -->
     <section id="view-criteria" class="view">
       <div class="section-head">
         <div>
-          <h1 class="section-title">Критерии оценки ИТМО</h1>
-          <p class="section-desc">3 уровня сигналов, 4 блокера допуска и рубрика по 4 трекам AI Talent Hub</p>
+          <h1 class="section-title">Критерии оценки защиты НИР (10–12)</h1>
+          <p class="section-desc">3 уровня сигналов, критерии защиты НИР, правила шкалы 5A–2FX и специфика треков ФТИИ ИТМО</p>
         </div>
         <button class="btn btn-primary" onclick="runUnitTests()">Запустить юнит-тесты</button>
       </div>
@@ -408,27 +408,32 @@
 
       <div class="tier-stack" style="margin:0 0 20px;">
         <div class="tier-box tech">
-          <h4><span>1. Техфильтр</span><span class="badge">Без штрафа</span></h4>
+          <h4><span>0. Техфильтр</span><span class="badge">Без штрафа</span></h4>
           <p style="font-size:12.5px;color:var(--ink-secondary);margin:0;">Проблемы записи, не оценивают знания: <code>SNR &lt; 10 дБ</code>, <code>RMS &lt; -35 дБ</code>, клиппинг, чёрный экран <code>&gt; 30 с</code>.</p>
         </div>
         <div class="tier-box core">
-          <h4><span>2. Основные сигналы</span><span class="badge badge-danger">Для LLM и эксперта</span></h4>
-          <p style="font-size:12.5px;color:var(--ink-secondary);margin:0;">Чтение со слайдов (<code>ROUGE-L ≥ 0.20</code>), монотонность (<code>&lt; 1.80 пт</code>), просадка темпа и задержка в Q&amp;A.</p>
+          <h4><span>1. Критерии НИР (10–12)</span><span class="badge badge-danger">Для LLM и эксперта</span></h4>
+          <p style="font-size:12.5px;color:var(--ink-secondary);margin:0;">Логика доклада, уверенность и возвраты на Q&amp;A, двойная проверка чтения (<code>ROUGE-L ≥ 0.20</code> + интонация <code>&lt; 1.80 пт</code>).</p>
         </div>
         <div class="tier-box soft">
-          <h4><span>3. Мягкие советы</span><span class="badge">Без штрафа</span></h4>
+          <h4><span>2. Мягкие советы</span><span class="badge">Без штрафа</span></h4>
           <p style="font-size:12.5px;color:var(--ink-secondary);margin:0;">Слова-паразиты (<code>&gt; 1.59%</code>), темп (<code>&lt; 93.5</code> / <code>&gt; 115.8 WPM</code>), паузы (<code>&gt; 0.97/м</code>), плотные слайды.</p>
         </div>
       </div>
 
       <div class="card" style="margin-bottom:18px;">
-        <h3 style="margin:0 0 10px;font-size:14.5px;">4 блокера допуска к защите</h3>
+        <h3 style="margin:0 0 10px;font-size:14.5px;">Критерии защиты НИР (10, 11, 12)</h3>
+        <div class="grid-3" id="nir-criteria-grid"></div>
+      </div>
+
+      <div class="card" style="margin-bottom:18px;">
+        <h3 style="margin:0 0 10px;font-size:14.5px;">Правила итоговой оценки НИР (шкала 5A–2FX)</h3>
         <div class="grid-2" id="blockers-grid"></div>
       </div>
 
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
-          <h3 style="margin:0;font-size:14.5px;">Рубрика по трекам ИТМО (шкала 0–3)</h3>
+          <h3 style="margin:0;font-size:14.5px;">Дополнительно: акценты по трекам (шкала 0–3)</h3>
           <div class="segmented" id="track-switcher">
             <button class="seg-btn active" onclick="renderTrack('Research')">Research</button>
             <button class="seg-btn" onclick="renderTrack('Industry')">Industry</button>

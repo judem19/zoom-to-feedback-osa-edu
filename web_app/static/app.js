@@ -1074,14 +1074,46 @@ function closeLightbox() {
 // View 5: Criteria, 4 Track Rubric & Live Unit Tests
 // ==========================================================================
 function renderCriteriaTab() {
-  const blockersRu = [
-    { title: "1. ИИ как центральный вклад", description: "ИИ/ML является центральным вкладом проекта, а не поверхностной обёрткой." },
-    { title: "2. Разделение «Я vs ИИ»", description: "Явно разделено, что студент сделал сам, а что сгенерировано ИИ-инструментами." },
-    { title: "3. Положения на защиту и гипотезы", description: "Сформулированы проверяемые гипотезы и положения на защиту («что доказано», а не просто «сделана система»)." },
-    { title: "4. Верифицированный личный вклад", description: "Подтверждён личный вклад студента в докладе, ответах на Q&A и артефактах траектории." },
+  const nirCriteria = [
+    {
+      title: "Критерий 10 · Презентация и логика",
+      priority: false,
+      description: "Понятна история работы (проблема, аналоги, метод, метрики, ограничения, выводы) и рассказ по текущему слайду. Обзор аналогов (в среднем 4.7% времени) проверяется отдельно; плотные слайды — мягкий совет.",
+    },
+    {
+      title: "Критерий 11 · Защита и ответы в Q&A (главный)",
+      priority: true,
+      description: "Сильнее всего сходится с итоговой оценкой эксперта. Проверяет ход мышления, понимание ограничений и ответы с привязкой к открытому слайду (109 возвратов на Q&A).",
+    },
+    {
+      title: "Критерий 12 · Самостоятельность",
+      priority: true,
+      description: "Двойная проверка чтения: совпадение речи со слайдом (ROUGE-L) + монотонность голоса (конспект), плюс понятный личный вклад и разделение с ИИ-инструментами. Филлеры — мягкий совет без штрафа.",
+    },
   ];
 
-  document.getElementById("blockers-grid").innerHTML = blockersRu
+  const nirEl = document.getElementById("nir-criteria-grid");
+  if (nirEl) {
+    nirEl.innerHTML = nirCriteria
+      .map(
+        (c) => `
+        <div class="rubric-item ${c.priority ? "priority" : ""}">
+          <h5>${c.title}</h5>
+          <p>${c.description}</p>
+        </div>
+      `
+      )
+      .join("");
+  }
+
+  const nirRules = [
+    { title: "Оценка по самому слабому критерию", description: "Итоговая оценка НИР ставится не как среднее арифметическое, а по самому слабому важному критерию." },
+    { title: "Нет отзыва руководителя → 2FX", description: "Отсутствие отзыва научного руководителя до начала защиты автоматически ограничивает оценку до 2FX." },
+    { title: "Неясны задача, метод и результаты → ≤ 4C", description: "Если по презентации и докладу непонятно, что именно доказано и какой получен результат, оценка не выше 4C." },
+    { title: "Нет ответов на базовые вопросы → ≤ 3D / 2FX", description: "Неспособность объяснить свою работу — не выше 3D (а при сгенерированной презентации и отсутствии ответов — 2FX)." },
+  ];
+
+  document.getElementById("blockers-grid").innerHTML = nirRules
     .map(
       (b) => `
       <div class="rubric-item">
@@ -1436,9 +1468,9 @@ function clientGenerateStructuredReport(d, track) {
       ? tech.map((t) => ({ status: "critical", code: t.code, label: SIGNAL_TITLES_RU[t.code] || t.code, detail: formatSignalMessageRu(t) }))
       : [{ status: "ok", code: "ok", label: "Звук и экран", detail: `SNR ${fmt(d.snr_db, 1)} дБ, чёрный экран ${fmt(d.black_sec ?? 0, 0)} с — запись пригодна для оценки.` }],
     criteria_assessment: [
-      { criterion: "Подача речи (темп и паузы)", score_0_3: soft.length >= 2 ? 2 : 3, criticality: soft.length >= 2 ? "medium" : "ok", evidence: `Темп ${fmt(wpm, 0)} слов/мин, паузы ≥1.5 с: ${fmt(pauses, 2)}/мин.` },
-      { criterion: "Самостоятельность (без чтения)", score_0_3: core.length >= 2 ? 1 : core.length ? 2 : 3, criticality: core.length >= 2 ? "high" : core.length ? "medium" : "ok", evidence: `${profileRu} (ROUGE-L ${fmt(rl, 3)}, интонация ${fmt(pitch, 2)} пт).` },
-      { criterion: "Уверенность ответов в Q&A", score_0_3: qaWpm && qaWpm < 95 ? 2 : 3, criticality: qaWpm && qaWpm < 95 ? "medium" : "ok", evidence: qaWpm ? `Темп Q&A ${fmt(qaWpm, 0)} слов/мин, задержка ответа ${fmt(qaLat, 1)} с.` : `Задержка ответа ${fmt(qaLat, 1)} с.` },
+      { criterion: "Критерий 10 НИР · Подача и темп", score_0_3: soft.length >= 2 ? 2 : 3, criticality: soft.length >= 2 ? "medium" : "ok", evidence: `Темп ${fmt(wpm, 0)} слов/мин, паузы ≥1.5 с: ${fmt(pauses, 2)}/мин.` },
+      { criterion: "Критерий 11 НИР · Ответы в Q&A", score_0_3: qaWpm && qaWpm < 95 ? 2 : 3, criticality: qaWpm && qaWpm < 95 ? "medium" : "ok", evidence: qaWpm ? `Темп Q&A ${fmt(qaWpm, 0)} слов/мин, задержка ответа ${fmt(qaLat, 1)} с.` : `Задержка ответа ${fmt(qaLat, 1)} с.` },
+      { criterion: "Критерий 12 НИР · Самостоятельность", score_0_3: core.length >= 2 ? 1 : core.length ? 2 : 3, criticality: core.length >= 2 ? "high" : core.length ? "medium" : "ok", evidence: `${profileRu} (ROUGE-L ${fmt(rl, 3)}, интонация ${fmt(pitch, 2)} пт).` },
       { criterion: `Соответствие треку ${track}`, score_0_3: crit === "ok" ? 3 : 2, criticality: crit === "ok" ? "ok" : "medium", evidence: "Объективные сигналы проверены; содержание трека подтверждает эксперт." },
     ],
     delivery_and_qa_summary: {
