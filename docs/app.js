@@ -29,7 +29,7 @@ const STATE = {
   sortKey: "avg_rougeL_f1",
   sortDir: -1,
   lastLiveJson: null,
-  activePipeStage: "asr",
+  activePipeStage: "input",
 };
 
 const PIPELINE_STAGE_ORDER = ["input", "vad", "asr", "diar", "slides", "ocr", "merge", "llm"];
@@ -374,7 +374,7 @@ function initPipelineTab() {
       .map((d) => `<option value="${d.defense_id}" ${d.defense_id === STATE.selectedDefenseId ? "selected" : ""}>Пример: Защита #${d.defense_id.slice(-2)} · ${(d.student_name || "").replace(/_/g, " ")}</option>`)
       .join("");
   }
-  selectPipelineStage(STATE.activePipeStage || "asr");
+  selectPipelineStage(STATE.activePipeStage || "input");
 }
 
 function selectPipelineStage(stageId) {
@@ -389,7 +389,7 @@ function selectPipelineStage(stageId) {
 function renderPipelineInspector() {
   const wrap = document.getElementById("pipe-inspector");
   if (!wrap) return;
-  const stageId = STATE.activePipeStage || "asr";
+  const stageId = STATE.activePipeStage || "input";
   const st = PIPELINE_STAGES[stageId];
   const defs = (STATE.dataset || window.OSA_EMBEDDED_DATA || {}).defenses || [];
   const selId = document.getElementById("pipe-defense-select")?.value || STATE.selectedDefenseId;
