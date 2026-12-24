@@ -1171,28 +1171,309 @@ function getCurrentDefenseForReport() {
   };
 }
 
+let llmRequestSeq = 0;
+
+const BROWSER_LLM_PROVIDERS = {
+  openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
+  openrouter: { baseUrl: "https://openrouter.ai/api/v1", model: "google/gemini-2.5-flash" },
+  groq: { baseUrl: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile" },
+  gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta", model: "gemini-2.5-flash" },
+  openai_compatible: { baseUrl: "http://localhost:11434/v1", model: "qwen2.5:14b" },
+};
+
+function resolveBrowserLlmProvider(provider, apiKey, model) {
+  let p = (provider || "auto").trim().toLowerCase();
+  const key = (apiKey || "").trim();
+  const customModel = (model || "").trim();
+
+  if (p === "offline") return { provider: "offline", apiKey: "", baseUrl: "", model: "калиброванные пороги" };
+
+  if (p === "auto") {
+    if (!key) return { provider: "offline", apiKey: "", baseUrl: "", model: "калиброванные пороги" };
+    if (key.startsWith("AIza")) p = "gemini";
+    else if (key.startsWith("sk-or-")) p = "openrouter";
+    else if (key.startsWith("gsk_")) p = "groq";
+    else p = "openai";
+  }
+
+  if (p !== "openai_compatible" && !key) {
+    return { provider: "offline", apiKey: "", baseUrl: "", model: "калиброванные пороги" };
+  }
+
+  const cfg = BROWSER_LLM_PROVIDERS[p] || BROWSER_LLM_PROVIDERS.openai;
+  return {
+    provider: p,
+    apiKey: key,
+    baseUrl: cfg.baseUrl,
+    model: customModel || cfg.model,
+  };
+}
+
+function parseLlmJsonText(rawText) {
+  let text = String(rawText || "").trim();
+  if (!text) throw new Error("Пустой ответ от LLM");
+  const fenced = text.match(/```(?:json)?\s*(\{[\s\S]*\})\s*```/i);
+  if (fenced) text = fenced[1].trim();
+  try {
+    const obj = JSON.parse(text);
+    if (obj && typeof obj === "object" && !Array.isArray(obj)) return obj;
+  } catch (_) {
+    const s = text.indexOf("{");
+    const e = text.lastIndexOf("}");
+    if (s !== -1 && e > s) {
+      const obj = JSON.parse(text.slice(s, e + 1));
+      if (obj && typeof obj === "object" && !Array.isArray(obj)) return obj;
+    }
+  }
+  throw new Error("LLM вернула невалидный JSON");
+}
+
+function buildBrowserLlmPrompt(defense, track, baseReport) {
+  const isLive = typeof defense.slide_text === "string" && typeof defense.speech_text === "string";
+  const sig = isLive ? clientFallbackAnalyze(defense).criteria_signals : (defense.evaluated_signals || computeFallbackSignals(defense));
+  const payload = {
+    defense_id: baseReport.defense_id,
+    student_name: defense.student_name || null,
+    track,
+    metrics: {
+      snr_db: defense.snr_db ?? null,
+      rms_db: defense.rms_db ?? null,
+      black_screen_sec: defense.black_sec ?? 0,
+      speech_wpm: defense.speech_wpm ?? null,
+      pauses_per_min: defense.pauses_per_min ?? null,
+      fillers_pct: defense.fillers_pct ?? null,
+      pitch_std_st: defense.pitch_std_st ?? null,
+      avg_rougeL_f1: baseReport._facts?.rl ?? defense.avg_rougeL_f1 ?? null,
+      avg_rouge2_f1: defense.avg_rouge2_f1 ?? null,
+      qa_student_wpm: defense.qa_student_wpm ?? null,
+      wpm_ratio_qa_vs_pres: defense.wpm_ratio_qa_vs_pres ?? null,
+      qa_answer_latency_sec: defense.qa_answer_latency_sec ?? defense.avg_answer_latency_sec ?? null,
+      reading_profile: baseReport.delivery_and_qa_summary?.reading_profile || null,
+    },
+    criteria_signals: sig,
+    excerpts: isLive
+      ? {
+          slide_text: String(defense.slide_text || "").slice(0, 1200),
+          speech_text: String(defense.speech_text || "").slice(0, 2000),
+        }
+      : undefined,
+  };
+
+  const sysMsg =
+    "Ты оцениваешь защиту НИР/ВКР (OSA.Edu, ИТМО) строго по переданным метрикам и критериям.\n" +
+    "Уровень 1 (tech_filter) — техпроблемы записи, уровень 2 (core_signals) — критичные сигналы, " +
+    "уровень 3 (soft_tips) — мягкие советы (affects_grade: false, не снижают оценку).\n" +
+    "Не выдумывай метрики, которых нет во входном JSON.\n" +
+    "Верни только валидный JSON на русском со схемой:\n" +
+    '{\n' +
+    '  "overall_criticality": "critical" | "warning" | "ok",\n' +
+    '  "readiness_score_0_10": number,\n' +
+    '  "overall_verdict": "краткий вердикт 1-2 предложения",\n' +
+    '  "criteria_assessment": [{"criterion": "...", "score_0_3": 0..3, "criticality": "ok|medium|high", "evidence": "..."}],\n' +
+    '  "recommendations": [{"priority": 1, "criticality": "high|medium|low", "area": "...", "issue": "...", "action": "...", "affects_grade": true}],\n' +
+    '  "soft_tips": [{"area": "...", "tip": "...", "affects_grade": false}],\n' +
+    '  "likely_committee_questions": [{"question": "...", "target_area": "...", "why_asked": "..."}]\n' +
+    '}';
+
+  const usrMsg = "Сформируй структурированный отчёт по этим данным:\n" + JSON.stringify(payload, null, 2);
+  return { sysMsg, usrMsg };
+}
+
+function buildReportMarkdown(report, prettyId) {
+  const recs = report.recommendations || [];
+  const questions = report.likely_committee_questions || [];
+  return (
+    `# Zoom-to-Feedback (OSA.Edu): ${prettyId}\n\n` +
+    `Трек: **${report.track}** | Готовность: **${report.readiness_score_0_10}/10** | Режим: \`${report.meta?.mode || "offline"}\`\n\n` +
+    `**Вердикт:** ${report.overall_verdict}\n\n` +
+    `## Рекомендации\n` +
+    recs.map((r, i) => `${r.priority || i + 1}. [${r.area}] ${r.issue} — ${r.action}`).join("\n") +
+    `\n\n## Вопросы комиссии\n` +
+    questions.map((q, i) => `${i + 1}. ${typeof q === "string" ? q : q.question}`).join("\n") +
+    "\n"
+  );
+}
+
+async function callBrowserLlmReport(defense, track, cfg, baseReport) {
+  const { sysMsg, usrMsg } = buildBrowserLlmPrompt(defense, track, baseReport);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45000);
+
+  let rawText = "";
+  let usage = {};
+
+  try {
+    if (cfg.provider === "gemini") {
+      const url = `${cfg.baseUrl.replace(/\/$/, "")}/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: sysMsg }] },
+          contents: [{ role: "user", parts: [{ text: usrMsg }] }],
+          generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
+        }),
+      });
+      if (!resp.ok) {
+        const errBody = await resp.text().catch(() => "");
+        throw new Error(`Gemini HTTP ${resp.status}${errBody ? `: ${errBody.slice(0, 140)}` : ""}`);
+      }
+      const data = await resp.json();
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      rawText = parts.map((p) => p.text || "").join("");
+      usage = data?.usageMetadata || {};
+    } else {
+      const url = `${cfg.baseUrl.replace(/\/$/, "")}/chat/completions`;
+      const headers = { "Content-Type": "application/json" };
+      if (cfg.apiKey) headers.Authorization = `Bearer ${cfg.apiKey}`;
+      if (cfg.provider === "openrouter") {
+        headers["HTTP-Referer"] = window.location.origin || "https://judem19.github.io";
+        headers["X-Title"] = "Zoom-to-Feedback OSA.Edu";
+      }
+      const reqBody = {
+        model: cfg.model,
+        temperature: 0.2,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: sysMsg },
+          { role: "user", content: usrMsg },
+        ],
+      };
+
+      let resp = await fetch(url, {
+        method: "POST",
+        headers,
+        signal: controller.signal,
+        body: JSON.stringify(reqBody),
+      });
+      if (resp.status === 400) {
+        delete reqBody.response_format;
+        resp = await fetch(url, {
+          method: "POST",
+          headers,
+          signal: controller.signal,
+          body: JSON.stringify(reqBody),
+        });
+      }
+      if (!resp.ok) {
+        const errBody = await resp.text().catch(() => "");
+        throw new Error(`LLM HTTP ${resp.status}${errBody ? `: ${errBody.slice(0, 140)}` : ""}`);
+      }
+      const data = await resp.json();
+      rawText = data?.choices?.[0]?.message?.content || "";
+      usage = data?.usage || {};
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const parsed = parseLlmJsonText(rawText);
+  const merged = {
+    ...baseReport,
+    ...parsed,
+    defense_id: baseReport.defense_id,
+    track,
+  };
+
+  if (!["critical", "warning", "ok"].includes(merged.overall_criticality)) {
+    merged.overall_criticality = baseReport.overall_criticality;
+  }
+  if (!Array.isArray(merged.criteria_assessment) || !merged.criteria_assessment.length) {
+    merged.criteria_assessment = baseReport.criteria_assessment;
+  }
+  if (!Array.isArray(merged.recommendations) || !merged.recommendations.length) {
+    merged.recommendations = baseReport.recommendations;
+  }
+  if (!Array.isArray(merged.soft_tips)) {
+    merged.soft_tips = baseReport.soft_tips;
+  } else {
+    merged.soft_tips = merged.soft_tips.map((s) =>
+      typeof s === "string"
+        ? { area: "Совет", tip: s, affects_grade: false }
+        : { area: s.area || "Совет", tip: s.tip || s.recommendation || "", affects_grade: false }
+    );
+  }
+  if (!Array.isArray(merged.likely_committee_questions) || !merged.likely_committee_questions.length) {
+    merged.likely_committee_questions = baseReport.likely_committee_questions;
+  } else {
+    merged.likely_committee_questions = merged.likely_committee_questions.map((q) =>
+      typeof q === "string" ? { question: q, target_area: "Q&A", why_asked: "" } : q
+    );
+  }
+
+  merged.meta = {
+    mode: "llm_live",
+    provider: cfg.provider,
+    model: cfg.model,
+    usage,
+  };
+
+  const did = merged.defense_id || "summer_nir";
+  const prettyId = did.startsWith("summer_nir_")
+    ? `Защита #${did.slice(-2)} (${(defense.student_name || "").replace(/_/g, " ")})`
+    : "Пользовательский фрагмент";
+  merged.markdown = buildReportMarkdown(merged, prettyId);
+  return merged;
+}
+
 async function generateLLMReport() {
+  const reqId = ++llmRequestSeq;
   const btn = document.getElementById("btn-gen-report");
-  const out = document.getElementById("llm-report-output");
   const badge = document.getElementById("report-source-badge");
   const { label, defense } = getCurrentDefenseForReport();
   if (badge) badge.textContent = label;
 
   const track = document.getElementById("rep-track")?.value || "Research";
   const provider = document.getElementById("rep-provider")?.value || "auto";
-  const apiKey = document.getElementById("rep-api-key")?.value || "";
-  const model = document.getElementById("rep-model")?.value || "";
+  const apiKey = (document.getElementById("rep-api-key")?.value || "").trim();
+  const model = (document.getElementById("rep-model")?.value || "").trim();
 
-  // In static hosting mode without Python backend, compute calibrated report instantly (0ms, zero 404s)
+  // In static hosting mode without Python backend:
+  // - without an API key, compute calibrated offline report instantly (0ms)
+  // - with an API key (or explicit local OpenAI-compatible provider), call LLM directly from browser
   if (!STATE.apiOnline) {
-    const report = clientGenerateStructuredReport(defense, track);
-    lastGeneratedReport = report;
-    renderStructuredReport(report, defense);
+    const baseReport = clientGenerateStructuredReport(defense, track);
+    const resolved = resolveBrowserLlmProvider(provider, apiKey, model);
+
+    if (resolved.provider === "offline") {
+      lastGeneratedReport = baseReport;
+      renderStructuredReport(baseReport, defense);
+      return;
+    }
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Генерация...";
+    }
+    try {
+      const llmReport = await callBrowserLlmReport(defense, track, resolved, baseReport);
+      if (reqId !== llmRequestSeq) return;
+      lastGeneratedReport = llmReport;
+      renderStructuredReport(llmReport, defense);
+    } catch (err) {
+      if (reqId !== llmRequestSeq) return;
+      const errMsg = err?.name === "AbortError" ? "таймаут 45 с" : (err?.message || String(err));
+      baseReport.meta = {
+        ...baseReport.meta,
+        mode: "offline_fallback_after_error",
+        llm_error: errMsg,
+      };
+      lastGeneratedReport = baseReport;
+      renderStructuredReport(baseReport, defense);
+    } finally {
+      if (btn && reqId === llmRequestSeq) {
+        btn.disabled = false;
+        btn.textContent = "Обновить";
+      }
+    }
     return;
   }
 
-  btn.disabled = true;
-  btn.textContent = "Генерация...";
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Генерация...";
+  }
   try {
     const resp = await fetch("api/generate-report", {
       method: "POST",
@@ -1201,15 +1482,19 @@ async function generateLLMReport() {
     });
     if (!resp.ok) throw new Error("HTTP " + resp.status);
     const report = await resp.json();
+    if (reqId !== llmRequestSeq) return;
     lastGeneratedReport = report;
     renderStructuredReport(report, defense);
   } catch (err) {
+    if (reqId !== llmRequestSeq) return;
     const report = clientGenerateStructuredReport(defense, track);
     lastGeneratedReport = report;
     renderStructuredReport(report, defense);
   } finally {
-    btn.disabled = false;
-    btn.textContent = "Обновить отчёт";
+    if (btn && reqId === llmRequestSeq) {
+      btn.disabled = false;
+      btn.textContent = "Обновить";
+    }
   }
 }
 
